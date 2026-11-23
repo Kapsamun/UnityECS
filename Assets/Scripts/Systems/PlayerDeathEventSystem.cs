@@ -2,29 +2,48 @@ using Unity.Entities;
 using UnityEngine;
 
 [UpdateInGroup(typeof(SimulationSystemGroup))]
-[UpdateBefore(typeof(HealthSystem))]
+[UpdateAfter(typeof(EnemyStateMachineSystem))] 
+[UpdateBefore(typeof(HealthSystem))]       
 public partial struct PlayerDeathEventSystem : ISystem
 {
+    private bool _gameOverTriggered;
+
     public void OnCreate(ref SystemState state)
     {
-        state.RequireForUpdate<PlayerTag>();
+        _gameOverTriggered = false;
+
     }
 
     public void OnUpdate(ref SystemState state)
     {
-        foreach (var (health, entity) in SystemAPI.Query<RefRO<Health>>().WithAll<PlayerTag>().WithEntityAccess())
+        if (_gameOverTriggered)
+            return;
+
+        bool isPlayerDead = false;
+
+        if (SystemAPI.TryGetSingletonEntity<PlayerTag>(out Entity playerEntity))
         {
+            var health = SystemAPI.GetComponentRO<Health>(playerEntity);
             if (health.ValueRO.Current <= 0f)
             {
-                if (GameManager.Instance != null)
-                {
-                    GameManager.Instance.ShowGameOver();
-                }
-
-                // Отключаем систему, чтобы событие сработало ровно один раз
-                state.Enabled = false;
-                break;
+                isPlayerDead = true;
             }
+        }
+        else
+        {
+            isPlayerDead = true;
+        }
+
+        if (isPlayerDead)
+        {
+            _gameOverTriggered = true;
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.ShowGameOver();
+            }
+
+            state.Enabled = false;
         }
     }
 }

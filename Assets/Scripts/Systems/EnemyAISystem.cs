@@ -1,4 +1,4 @@
-using Unity.Burst;
+/*using Unity.Burst;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
@@ -52,4 +52,4 @@ public partial struct EnemyAIJob : IJobEntity
             velocity.Value = float3.zero;
         }
     }
-}
+}*/

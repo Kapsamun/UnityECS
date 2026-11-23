@@ -8,8 +8,10 @@ public class EnemyAuthoring : MonoBehaviour
     public float Health = 30f;
     public float Speed = 3.5f;
 
-    [Header("Contact Damage Settings")]
-    public float ContactDamage = 5f;
+    [Header("Attack Settings")]
+    public float AttackRadius = 2.5f;   // Дистанция, с которой враг бьет игрока
+    public float AttackDamage = 15f;    // Урон за один удар
+    public float AttackCooldown = 1.0f; // Удар раз в 1 секунду
 }
 
 public class EnemyAuthoringBaker : Baker<EnemyAuthoring>
@@ -26,11 +28,25 @@ public class EnemyAuthoringBaker : Baker<EnemyAuthoring>
         AddComponent(entity, new MoveSpeed { Value = authoring.Speed });
         AddComponent(entity, new Velocity { Value = float3.zero });
         AddComponent(entity, new TargetPosition { Value = float3.zero });
-        AddComponent(entity, new ContactDamage
+
+        // Запекаем параметры периодической атаки
+        AddComponent(entity, new EnemyAttackData
         {
-            Value = authoring.ContactDamage
+            Radius = authoring.AttackRadius > 0 ? authoring.AttackRadius : 2.5f,
+            Damage = authoring.AttackDamage > 0 ? authoring.AttackDamage : 15f,
+            Cooldown = authoring.AttackCooldown > 0 ? authoring.AttackCooldown : 1.0f,
+            Timer = 0f
         });
 
         AddComponent<EnemyTag>(entity);
+
+        // State Machine на Enableable компонентах
+        AddComponent(entity, new EnemyIdleState());
+        AddComponent(entity, new EnemyChaseState());
+        AddComponent(entity, new EnemyAttackState());
+
+        SetComponentEnabled<EnemyIdleState>(entity, false);
+        SetComponentEnabled<EnemyChaseState>(entity, true); // стартовое состояние - погоня
+        SetComponentEnabled<EnemyAttackState>(entity, false);
     }
 }

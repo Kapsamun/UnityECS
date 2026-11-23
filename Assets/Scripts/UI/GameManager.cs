@@ -32,22 +32,19 @@ public class GameManager : MonoBehaviour
     public void ShowGameOver()
     {
         Debug.Log("<color=red>[GameManager]</color> Игрок погиб! Включаем Game Over и ставим врагов на паузу.");
-
+        Debug.Log('4');
         if (GameOverPanel != null)
         {
+            Debug.Log('5');
             GameOverPanel.SetActive(true);
         }
 
-        // Замораживаем игровое время (враги останавливаются, DeltaTime в ECS становится 0)
         Time.timeScale = 0f;
     }
 
-    /// <summary>
-    /// Метод для кнопки рестарта
-    /// </summary>
+
     public void RestartGame()
     {
-        // Перед загрузкой сцены обязательно возвращаем нормальную скорость времени!
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
