@@ -10,7 +10,7 @@ public class EnemyAuthoring : MonoBehaviour
 
     [Header("Attack Settings")]
     public float AttackRadius = 2.5f;   // Дистанция, с которой враг бьет игрока
-    public float AttackDamage = 15f;    // Урон за один удар
+    public float AttackDamage = 10f;    // Урон за один удар
     public float AttackCooldown = 1.0f; // Удар раз в 1 секунду
 }
 

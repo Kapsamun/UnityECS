@@ -11,10 +11,9 @@ public class GameManager : MonoBehaviour
 
     private void Awake()
     {
-        // Обязательно сбрасываем время на нормальную скорость при старте/перезапуске сцены
+        // Возвращаем нормальное время
         Time.timeScale = 1f;
 
-        // Реализация синглтона для быстрого доступа из ECS
         if (Instance != null && Instance != this)
         {
             Destroy(gameObject);
@@ -22,27 +21,32 @@ public class GameManager : MonoBehaviour
         }
         Instance = this;
 
+        // Панель проигрыша ВСЕГДА скрыта при старте игры
         if (GameOverPanel != null)
+        {
             GameOverPanel.SetActive(false);
+        }
     }
 
     /// <summary>
-    /// Метод, вызываемый из ECS-системы при гибели игрока
+    /// Метод вызывается из PlayerDeathEventSystem ровно при смерти игрока
     /// </summary>
     public void ShowGameOver()
     {
-        Debug.Log("<color=red>[GameManager]</color> Игрок погиб! Включаем Game Over и ставим врагов на паузу.");
-        Debug.Log('4');
+        Debug.Log("<color=red>[GameManager]</color> Игрок погиб! Включаем экран Game Over.");
+
         if (GameOverPanel != null)
         {
-            Debug.Log('5');
             GameOverPanel.SetActive(true);
         }
 
+        // Ставим паузу на игру и врагов
         Time.timeScale = 0f;
     }
 
-
+    /// <summary>
+    /// Кнопка перезапуска
+    /// </summary>
     public void RestartGame()
     {
         Time.timeScale = 1f;

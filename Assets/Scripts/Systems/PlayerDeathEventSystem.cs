@@ -1,49 +1,32 @@
 using Unity.Entities;
-using UnityEngine;
 
 [UpdateInGroup(typeof(SimulationSystemGroup))]
-[UpdateAfter(typeof(EnemyStateMachineSystem))] 
-[UpdateBefore(typeof(HealthSystem))]       
+[UpdateAfter(typeof(MovementSystem))] // Выполняется ПОСЛЕ урона и движения
+[UpdateBefore(typeof(HealthSystem))]   // И строго ДО того, как HealthSystem уничтожит игрока
 public partial struct PlayerDeathEventSystem : ISystem
 {
-    private bool _gameOverTriggered;
-
     public void OnCreate(ref SystemState state)
     {
-        _gameOverTriggered = false;
-
+        // Система не запустится, пока игрок не появится на сцене (защита от открытия меню на старте)
+        state.RequireForUpdate<PlayerTag>();
     }
 
     public void OnUpdate(ref SystemState state)
     {
-        if (_gameOverTriggered)
-            return;
-
-        bool isPlayerDead = false;
-
-        if (SystemAPI.TryGetSingletonEntity<PlayerTag>(out Entity playerEntity))
+        foreach (var health in SystemAPI.Query<RefRO<Health>>().WithAll<PlayerTag>())
         {
-            var health = SystemAPI.GetComponentRO<Health>(playerEntity);
+            // Игрок погибает только при 0 или отрицательном здоровье
             if (health.ValueRO.Current <= 0f)
             {
-                isPlayerDead = true;
+                if (GameManager.Instance != null)
+                {
+                    GameManager.Instance.ShowGameOver();
+                }
+
+                // Отключаем систему, чтобы событие сработало ровно один раз
+                state.Enabled = false;
+                break;
             }
-        }
-        else
-        {
-            isPlayerDead = true;
-        }
-
-        if (isPlayerDead)
-        {
-            _gameOverTriggered = true;
-
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.ShowGameOver();
-            }
-
-            state.Enabled = false;
         }
     }
 }
