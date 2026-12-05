@@ -68,7 +68,7 @@ public partial struct FlowFieldSystem : ISystem
 
         var hits = new NativeList<DistanceHit>(Allocator.Temp);
 
-        // --- 1. СКАНИРОВАНИЕ ПРЕПЯТСТВИЙ ---
+        // сканирование препятствий
         for (int z = 0; z < GridHeight; z++)
         {
             for (int x = 0; x < GridWidth; x++)
@@ -81,10 +81,7 @@ public partial struct FlowFieldSystem : ISystem
                 );
 
                 hits.Clear();
-                // Было:
-                // if (collisionWorld.OverlapSphere(cellCenter, CellSize * 0.4f, ref hits, filter))
-
-                // Стало (учитываем габариты врага, чтобы он не цеплял края кубов):
+                
                 if (collisionWorld.OverlapSphere(cellCenter, CellSize * 0.65f, ref hits, filter))
                 {
                     for (int h = 0; h < hits.Length; h++)
@@ -101,7 +98,7 @@ public partial struct FlowFieldSystem : ISystem
         }
         hits.Dispose();
 
-        // --- 2. ЦЕЛЕВАЯ КЛЕТКА (ИГРОК) ---
+        // целевая клетка (игрок)
         int targetX = (int)math.floor((playerPos.x - OriginX) / CellSize);
         int targetZ = (int)math.floor((playerPos.z - OriginZ) / CellSize);
         targetX = math.clamp(targetX, 0, GridWidth - 1);
@@ -110,10 +107,12 @@ public partial struct FlowFieldSystem : ISystem
         int targetIndex = targetZ * GridWidth + targetX;
         integrationField[targetIndex] = 0;
 
-        // --- 3. ВОЛНОВОЙ АЛГОРИТМ (BFS) ---
+        // алгоритм
         var queue = new NativeQueue<int>(Allocator.Temp);
         queue.Enqueue(targetIndex);
 
+
+        //задаем 4 направления
         int4 dX = new int4(0, 0, -1, 1);
         int4 dZ = new int4(1, -1, 0, 0);
 
@@ -124,6 +123,7 @@ public partial struct FlowFieldSystem : ISystem
             int curZ = currentIndex / GridWidth;
             int currentCost = integrationField[currentIndex];
 
+            //проверяем соседей 
             for (int i = 0; i < 4; i++)
             {
                 int nX = curX + dX[i];
@@ -146,7 +146,8 @@ public partial struct FlowFieldSystem : ISystem
         }
         queue.Dispose();
 
-        // --- 4. РАСЧЕТ ПОЛЯ ВЕКТОРОВ ---
+        // расчет поля векторов - превращаем веса в направления по которым бегут враги
+
         for (int z = 0; z < GridHeight; z++)
         {
             for (int x = 0; x < GridWidth; x++)
@@ -163,17 +164,18 @@ public partial struct FlowFieldSystem : ISystem
                 int minCost = isBlocked[index] ? int.MaxValue : integrationField[index];
                 float2 bestDir = float2.zero;
 
+               //проходимся по всем соседям вокруг клетки
                 for (int dz = -1; dz <= 1; dz++)
                 {
                     for (int dx = -1; dx <= 1; dx++)
                     {
-                        if (dx == 0 && dz == 0) continue;
+                        if (dx == 0 && dz == 0) continue; //себя пропускам
 
                         int nX = x + dx;
                         int nZ = z + dz;
 
                         if (nX < 0 || nX >= GridWidth || nZ < 0 || nZ >= GridHeight)
-                            continue;
+                            continue;// за пределы не выходим
 
                         int neighborIndex = nZ * GridWidth + nX;
                         if (isBlocked[neighborIndex])
