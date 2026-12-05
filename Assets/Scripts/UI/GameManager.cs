@@ -1,5 +1,7 @@
+using System.Net.NetworkInformation;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Gal.Systems.Audio;
 
 public class GameManager : MonoBehaviour
 {
@@ -21,7 +23,6 @@ public class GameManager : MonoBehaviour
         }
         Instance = this;
 
-        // Панель проигрыша ВСЕГДА скрыта при старте игры
         if (GameOverPanel != null)
         {
             GameOverPanel.SetActive(false);
@@ -40,7 +41,35 @@ public class GameManager : MonoBehaviour
             GameOverPanel.SetActive(true);
         }
 
-        // Ставим паузу на игру и врагов
+        if (AudioService.Instance != null)
+        {
+            AudioService.Instance.StopBackgroundMusic();
+
+            if (AudioService.Instance.GameOverClip != null)
+            {
+                AudioService.Instance.PlayAudioClipAtPoint(new AudioPlaybackData(
+                    AudioService.Instance.GameOverClip,
+                    Vector3.zero,
+                    GameAudioType.Sounds,
+                    spatialBlend: 0f,
+                    volume: 1.0f,
+                    pitchDelta: 0f
+                ));
+            }
+        }
+
+        if (AudioService.Instance != null && AudioService.Instance.GameOverClip != null)
+        {
+            AudioService.Instance.PlayAudioClipAtPoint(new AudioPlaybackData(
+                AudioService.Instance.GameOverClip,
+                Vector3.zero,
+                GameAudioType.Sounds,
+                spatialBlend: 0f,
+                volume: 1.0f,
+                pitchDelta: 0f
+            ));
+        }
+
         Time.timeScale = 0f;
     }
 
@@ -50,6 +79,12 @@ public class GameManager : MonoBehaviour
     public void RestartGame()
     {
         Time.timeScale = 1f;
+
+        if (AudioService.Instance != null)
+        {
+            AudioService.Instance.PlayBackgroundMusic();
+        }
+
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 }

@@ -152,7 +152,7 @@ public partial struct EnemyAttackStateJob : IJobEntity
         float distSq = math.distancesq(PlayerPos, transform.Position);
 
         // 1. ≈сли игрок отошел дальше дистанции атаки -> возвращаемс€ в ChaseState
-        if (distSq > (attackData.Radius + 0.5f) * (attackData.Radius + 0.5f))
+        if (distSq > (attackData.Radius + 0.3f) * (attackData.Radius + 0.3f))
         {
             var chaseState = ChaseStateLookup.GetEnabledRefRW<EnemyChaseState>(entity);
             StateMachineUtility.SwitchState(attackState, chaseState);
@@ -202,7 +202,7 @@ public partial struct EnemyIdleStateJob : IJobEntity
 
         float distSq = math.distancesq(PlayerPos, transform.Position);
 
-        // ≈сли игрок подошел ближе 20м -> переходим в ChaseState
+        // ≈сли игрок подошел ближе 20м 
         if (distSq <= 20f * 20f)
         {
             var chaseState = ChaseStateLookup.GetEnabledRefRW<EnemyChaseState>(entity);

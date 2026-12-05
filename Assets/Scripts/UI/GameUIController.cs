@@ -1,7 +1,7 @@
 using Unity.Entities;
 using UnityEngine;
 using UnityEngine.UI;
-
+using Gal.Systems.Audio;
 public class GameUIController : MonoBehaviour
 {
     [Header("Элементы интерфейса")]
@@ -18,6 +18,8 @@ public class GameUIController : MonoBehaviour
     private EntityQuery _playerQuery;
     private EntityQuery _waveQuery;
 
+    private float _lastHealth = -1f;
+
     private void Start()
     {
         // Получаем доступ к миру ECS по умолчанию
@@ -25,7 +27,6 @@ public class GameUIController : MonoBehaviour
         {
             _entityManager = World.DefaultGameObjectInjectionWorld.EntityManager;
 
-            // Создаем быстрые запросы для поиска сущности игрока и синглтона волн
             _playerQuery = _entityManager.CreateEntityQuery(
                 ComponentType.ReadOnly<PlayerTag>(),
                 ComponentType.ReadOnly<Health>()
@@ -47,6 +48,26 @@ public class GameUIController : MonoBehaviour
             Entity playerEntity = _playerQuery.GetSingletonEntity();
             // Считываем компонент Health через EntityManager
             Health playerHealth = _entityManager.GetComponentData<Health>(playerEntity);
+
+            // Инициализируем при первом кадре
+            if (_lastHealth < 0f)
+                _lastHealth = playerHealth.Current;
+
+            // Если здоровье уменьшилось, но игрок ещё жив — играем звук получения урона
+            if (playerHealth.Current < _lastHealth && playerHealth.Current > 0f)
+            {
+                if (AudioService.Instance != null && AudioService.Instance.PlayerHurtClip != null)
+                {
+                    AudioService.Instance.PlayAudioClipAtPoint(new AudioPlaybackData(
+                        AudioService.Instance.PlayerHurtClip,
+                        Vector3.zero,
+                        GameAudioType.Player,
+                        spatialBlend: 0f,
+                        volume: 0.9f
+                    ));
+                }
+            }
+            _lastHealth = playerHealth.Current;
 
             if (HealthSlider != null)
             {

@@ -6,6 +6,7 @@ public struct AttackRadius : IComponentData
     public float Damage;
     public float Cooldown;
     public float Timer;
+    public bool JustAttacked; // true ровно в тот кадр, когда игрок ударил
 }
 
 public struct ContactDamage : IComponentData
