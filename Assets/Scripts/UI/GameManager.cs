@@ -58,17 +58,6 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        if (AudioService.Instance != null && AudioService.Instance.GameOverClip != null)
-        {
-            AudioService.Instance.PlayAudioClipAtPoint(new AudioPlaybackData(
-                AudioService.Instance.GameOverClip,
-                Vector3.zero,
-                GameAudioType.Sounds,
-                spatialBlend: 0f,
-                volume: 1.0f,
-                pitchDelta: 0f
-            ));
-        }
 
         Time.timeScale = 0f;
     }

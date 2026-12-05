@@ -1,16 +1,12 @@
 using System.Collections;
 using Enfity.UsefulUnitySystems;
 using UnityEngine;
-using UnityEngine.Audio;
 
 namespace Gal.Systems.Audio
 {
     public sealed class AudioService : MonoBehaviour
     {
         public static AudioService Instance { get; private set; }
-
-        [Header("General")]
-        [SerializeField] private AudioMixer masterAudioMixer;
 
         [Header("Audio References")]
         [SerializeField] private AudioClip[] backgroundAudioClips;
@@ -24,10 +20,8 @@ namespace Gal.Systems.Audio
 
         [Header("Transform References")]
         [SerializeField] private Transform soundsPoolParent;
-        [SerializeField] private Transform requestedSoundsPoolParent;
 
         private ObjectPool<AudioSource> independentSoundsPool;
-        private ObjectPool<AudioSource> requestedSoundsPool;
         private BackgroundAudio backgroundAudio;
 
         private void Awake()
@@ -48,12 +42,6 @@ namespace Gal.Systems.Audio
             PlayAudio(independentSoundsPool, audioPlaybackData);
         }
 
-        public void SendAudioPlaybackRequest(AudioPlaybackData audioPlaybackData)
-        {
-            if (requestedSoundsPool.AvailableCount > 0)
-                PlayAudio(requestedSoundsPool, audioPlaybackData);
-        }
-
         public void StopBackgroundMusic()
         {
             backgroundAudio?.Stop();
@@ -65,34 +53,9 @@ namespace Gal.Systems.Audio
                 backgroundAudio?.PlayRandom();
         }
 
-        public AudioClip GetRandomAudioClipFrom(AudioClip[] audioClips)
-        {
-            if (audioClips == null || audioClips.Length == 0)
-                return null;
-
-            return audioClips[Random.Range(0, audioClips.Length)];
-        }
-
-        public void SetVolume(GameAudioType audioType, float volume)
-        {
-            if (masterAudioMixer == null) return;
-            float value = Mathf.Log10(Mathf.Clamp(volume, 0.0001f, 1f)) * 20f;
-            masterAudioMixer.SetFloat($"{audioType}Volume", value);
-        }
-
-        public float GetVolume(GameAudioType audioType)
-        {
-            if (masterAudioMixer != null && masterAudioMixer.GetFloat($"{audioType}Volume", out float value))
-            {
-                return Mathf.Pow(10f, value / 20f);
-            }
-            return 0.0f;
-        }
-
         private void Initialize()
         {
             independentSoundsPool = new ObjectPool<AudioSource>(independentSoundSource, 16, soundsPoolParent);
-            requestedSoundsPool = new ObjectPool<AudioSource>(independentSoundSource, 8, requestedSoundsPoolParent);
 
             backgroundAudio = new BackgroundAudio(backgroundAudioClips, backgroundAudioSource);
             backgroundAudio.PlayRandom();
@@ -106,13 +69,6 @@ namespace Gal.Systems.Audio
                 return;
 
             AudioSource sound = pool.Get(audioPlaybackData.Position, Quaternion.identity);
-
-            if (masterAudioMixer != null && audioPlaybackData.AudioType != GameAudioType.Sounds)
-            {
-                var groups = masterAudioMixer.FindMatchingGroups(audioPlaybackData.AudioType.ToString());
-                if (groups != null && groups.Length > 0)
-                    sound.outputAudioMixerGroup = groups[0];
-            }
 
             if (audioPlaybackData.PitchDelta != 0)
                 sound.pitch = Random.Range(1.0f - audioPlaybackData.PitchDelta, 1.0f + audioPlaybackData.PitchDelta);
@@ -158,6 +114,7 @@ namespace Gal.Systems.Audio
             source.loop = true;
             source.Play();
         }
+
         public void Stop()
         {
             if (source != null && source.isPlaying)

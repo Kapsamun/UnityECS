@@ -29,7 +29,7 @@ public partial struct EnemyStateMachineSystem : ISystem
         var grid = SystemAPI.GetComponentRO<FlowFieldGrid>(gridEntity).ValueRO;
         var flowBuffer = SystemAPI.GetBuffer<FlowFieldDirection>(gridEntity).AsNativeArray();
 
-        // 1. ДЖОБА CHASE (Преследование)
+        // джоба преследование
         var chaseJob = new EnemyChaseStateJob
         {
             PlayerPos = playerPos,
@@ -40,7 +40,7 @@ public partial struct EnemyStateMachineSystem : ISystem
         };
         state.Dependency = chaseJob.ScheduleParallel(state.Dependency);
 
-        // 2. ДЖОБА ATTACK (Атака с кулдауном)
+        // джоба атака с кулдауном
         var attackJob = new EnemyAttackStateJob
         {
             DeltaTime = dt,
@@ -51,7 +51,7 @@ public partial struct EnemyStateMachineSystem : ISystem
         };
         state.Dependency = attackJob.ScheduleParallel(state.Dependency);
 
-        // 3. ДЖОБА IDLE (Ожидание)
+        // джоба покоя
         var idleJob = new EnemyIdleStateJob
         {
             PlayerPos = playerPos,
@@ -61,9 +61,7 @@ public partial struct EnemyStateMachineSystem : ISystem
     }
 }
 
-// -------------------------------------------------------------
-// ДЖОБА 1: ПРЕСЛЕДОВАНИЕ
-// -------------------------------------------------------------
+
 [BurstCompile]
 [WithAll(typeof(EnemyTag))]
 [WithNone(typeof(DeadTag))]
@@ -86,7 +84,7 @@ public partial struct EnemyChaseStateJob : IJobEntity
     {
         float distSq = math.distancesq(PlayerPos, transform.Position);
 
-        // Если подошли на дистанцию удара (Radius) -> переход в AttackState
+        // Если подошли на дистанцию удара -> переход в AttackState
         if (distSq <= attackData.Radius * attackData.Radius)
         {
             var attackState = AttackStateLookup.GetEnabledRefRW<EnemyAttackState>(entity);
@@ -125,9 +123,7 @@ public partial struct EnemyChaseStateJob : IJobEntity
     }
 }
 
-// -------------------------------------------------------------
-// ДЖОБА 2: АТАКА С КУЛДАУНОМ (EnemyAttackState)
-// -------------------------------------------------------------
+
 [BurstCompile]
 [WithAll(typeof(EnemyTag))]
 [WithNone(typeof(DeadTag))]
@@ -151,7 +147,7 @@ public partial struct EnemyAttackStateJob : IJobEntity
 
         float distSq = math.distancesq(PlayerPos, transform.Position);
 
-        // 1. Если игрок отошел дальше дистанции атаки -> возвращаемся в ChaseState
+        // Если игрок отошел дальше дистанции атаки -> возвращаемся в ChaseState
         if (distSq > (attackData.Radius + 0.3f) * (attackData.Radius + 0.3f))
         {
             var chaseState = ChaseStateLookup.GetEnabledRefRW<EnemyChaseState>(entity);
@@ -159,13 +155,13 @@ public partial struct EnemyAttackStateJob : IJobEntity
             return;
         }
 
-        // 2. Уменьшаем таймер кулдауна
+        // Уменьшаем таймер кулдауна
         if (attackData.Timer > 0f)
         {
             attackData.Timer -= DeltaTime;
         }
 
-        // 3. Нанесение удара по кулдауну
+        // Нанесение удара по кулдауну
         if (attackData.Timer <= 0f)
         {
             if (HealthLookup.HasComponent(PlayerEntity))
@@ -175,15 +171,11 @@ public partial struct EnemyAttackStateJob : IJobEntity
                 HealthLookup[PlayerEntity] = playerHealth;
             }
 
-            // Перезаряжаем кулдаун (например, ждем 1 секунду до следующего удара)
             attackData.Timer = attackData.Cooldown;
         }
     }
 }
 
-// -------------------------------------------------------------
-// ДЖОБА 3: ОЖИДАНИЕ
-// -------------------------------------------------------------
 [BurstCompile]
 [WithAll(typeof(EnemyTag))]
 [WithNone(typeof(DeadTag))]
