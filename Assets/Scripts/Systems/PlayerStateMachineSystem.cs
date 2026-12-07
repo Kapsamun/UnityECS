@@ -9,10 +9,13 @@ using Unity.Mathematics;
 [BurstCompile]
 public partial struct PlayerStateMachineSystem : ISystem
 {
+    private int _frameCounter;
+
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<PlayerTag>();
+        _frameCounter = 0;
     }
 
     [BurstCompile]
@@ -21,15 +24,17 @@ public partial struct PlayerStateMachineSystem : ISystem
         if (!SystemAPI.TryGetSingletonEntity<PlayerTag>(out Entity playerEntity))
             return;
 
+        _frameCounter++;
+
         float3 velocity = SystemAPI.GetComponentRO<Velocity>(playerEntity).ValueRO.Value;
         bool isMoving = math.lengthsq(velocity) > 0.01f;
         bool justAttacked = SystemAPI.GetComponentRO<AttackRadius>(playerEntity).ValueRO.JustAttacked;
         float dt = SystemAPI.Time.DeltaTime;
 
-        // 1. Джоба состояния IDLE
         var idleJob = new PlayerIdleStateJob
         {
             DeltaTime = dt,
+            FrameCounter = _frameCounter,
             IsMoving = isMoving,
             JustAttacked = justAttacked,
             RunLookup = SystemAPI.GetComponentLookup<PlayerRunState>(false),
@@ -37,10 +42,10 @@ public partial struct PlayerStateMachineSystem : ISystem
         };
         state.Dependency = idleJob.ScheduleParallel(state.Dependency);
 
-        // 2. Джоба состояния RUN
         var runJob = new PlayerRunStateJob
         {
             DeltaTime = dt,
+            FrameCounter = _frameCounter,
             IsMoving = isMoving,
             JustAttacked = justAttacked,
             IdleLookup = SystemAPI.GetComponentLookup<PlayerIdleState>(false),
@@ -48,10 +53,10 @@ public partial struct PlayerStateMachineSystem : ISystem
         };
         state.Dependency = runJob.ScheduleParallel(state.Dependency);
 
-        // 3. Джоба состояния ATTACK
         var attackJob = new PlayerAttackStateJob
         {
             DeltaTime = dt,
+            FrameCounter = _frameCounter,
             IsMoving = isMoving,
             IdleLookup = SystemAPI.GetComponentLookup<PlayerIdleState>(false),
             RunLookup = SystemAPI.GetComponentLookup<PlayerRunState>(false)
@@ -66,30 +71,20 @@ public partial struct PlayerStateMachineSystem : ISystem
 [BurstCompile]
 public static class PlayerAnimationHelper
 {
-    public const float DefaultBlendDuration = 0.2f;
+    public const float DefaultBlendDuration = 0.5f;
 
     [BurstCompile]
     public static void StartTransition(
-        ref OptimizedSkeletonAspect skeleton,
         ref PlayerAnimationClips anim,
-        int prevClipIndex,
-        bool prevLoop,
-        float deltaTime,
+        int frameCounter,
         float blendDuration = DefaultBlendDuration)
     {
-        // Сэмплируем последний кадр предыдущего клипа, чтобы зафиксировать инерцию костей
-        ref var prevClip = ref anim.Clips.Value.clips[prevClipIndex];
-        float prevTime = prevLoop
-            ? prevClip.LoopToClipTime(anim.Time)
-            : math.min(anim.Time, prevClip.duration);
-
-        prevClip.SamplePose(ref skeleton, prevTime, 1f);
-        skeleton.StartNewInertialBlend(math.max(deltaTime, 0.0001f), blendDuration);
-
         anim.Time = 0f;
         anim.BlendDuration = blendDuration;
         anim.BlendElapsed = 0f;
         anim.IsBlending = true;
+        anim.NeedsStartBlend = true;
+        anim.LastTransitionFrame = frameCounter;
     }
 
     [BurstCompile]
@@ -107,9 +102,18 @@ public static class PlayerAnimationHelper
             ? clip.LoopToClipTime(anim.Time)
             : math.min(anim.Time, clip.duration);
 
+        // 1. Сначала сэмплируем НОВЫЙ клип (в previousLocals ещё лежит старый клип!)
         clip.SamplePose(ref skeleton, sampleTime, 1f);
 
-        // Если активен плавный переход — накладываем инерционное смешивание
+        // 2. Сразу после SamplePose запускаем StartNewInertialBlend между старым и новым клипом
+        if (anim.NeedsStartBlend)
+        {
+            float safeDt = math.max(deltaTime, 0.0001f);
+            skeleton.StartNewInertialBlend(safeDt, anim.BlendDuration + safeDt);
+            anim.NeedsStartBlend = false;
+        }
+
+        // 3. Применяем плавное инерционное смешивание
         if (anim.IsBlending)
         {
             anim.BlendElapsed += deltaTime;
@@ -130,6 +134,7 @@ public static class PlayerAnimationHelper
 public partial struct PlayerIdleStateJob : IJobEntity
 {
     public float DeltaTime;
+    public int FrameCounter;
     public bool IsMoving;
     public bool JustAttacked;
 
@@ -142,12 +147,12 @@ public partial struct PlayerIdleStateJob : IJobEntity
         OptimizedSkeletonAspect skeleton,
         ref PlayerAnimationClips anim)
     {
-        if (!anim.Clips.IsCreated)
+        if (!anim.Clips.IsCreated || anim.LastTransitionFrame == FrameCounter)
             return;
 
         if (JustAttacked && anim.Clips.Value.clips.Length > 2)
         {
-            PlayerAnimationHelper.StartTransition(ref skeleton, ref anim, 0, true, DeltaTime, 0.1f);
+            PlayerAnimationHelper.StartTransition(ref anim, FrameCounter, 0.25f);
             var attackState = AttackLookup.GetEnabledRefRW<PlayerAttackState>(entity);
             StateMachineUtility.SwitchState(idleState, attackState);
             PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, DeltaTime, false);
@@ -156,7 +161,7 @@ public partial struct PlayerIdleStateJob : IJobEntity
 
         if (IsMoving)
         {
-            PlayerAnimationHelper.StartTransition(ref skeleton, ref anim, 0, true, DeltaTime);
+            PlayerAnimationHelper.StartTransition(ref anim, FrameCounter);
             var runState = RunLookup.GetEnabledRefRW<PlayerRunState>(entity);
             StateMachineUtility.SwitchState(idleState, runState);
             PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 1, DeltaTime, true);
@@ -174,6 +179,7 @@ public partial struct PlayerIdleStateJob : IJobEntity
 public partial struct PlayerRunStateJob : IJobEntity
 {
     public float DeltaTime;
+    public int FrameCounter;
     public bool IsMoving;
     public bool JustAttacked;
 
@@ -186,12 +192,12 @@ public partial struct PlayerRunStateJob : IJobEntity
         OptimizedSkeletonAspect skeleton,
         ref PlayerAnimationClips anim)
     {
-        if (!anim.Clips.IsCreated)
+        if (!anim.Clips.IsCreated || anim.LastTransitionFrame == FrameCounter)
             return;
 
         if (JustAttacked && anim.Clips.Value.clips.Length > 2)
         {
-            PlayerAnimationHelper.StartTransition(ref skeleton, ref anim, 1, true, DeltaTime, 0.1f);
+            PlayerAnimationHelper.StartTransition(ref anim, FrameCounter, 0.25f);
             var attackState = AttackLookup.GetEnabledRefRW<PlayerAttackState>(entity);
             StateMachineUtility.SwitchState(runState, attackState);
             PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, DeltaTime, false);
@@ -200,7 +206,7 @@ public partial struct PlayerRunStateJob : IJobEntity
 
         if (!IsMoving)
         {
-            PlayerAnimationHelper.StartTransition(ref skeleton, ref anim, 1, true, DeltaTime);
+            PlayerAnimationHelper.StartTransition(ref anim, FrameCounter);
             var idleState = IdleLookup.GetEnabledRefRW<PlayerIdleState>(entity);
             StateMachineUtility.SwitchState(runState, idleState);
             PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 0, DeltaTime, true);
@@ -218,6 +224,7 @@ public partial struct PlayerRunStateJob : IJobEntity
 public partial struct PlayerAttackStateJob : IJobEntity
 {
     public float DeltaTime;
+    public int FrameCounter;
     public bool IsMoving;
 
     [NativeDisableParallelForRestriction] public ComponentLookup<PlayerIdleState> IdleLookup;
@@ -229,7 +236,10 @@ public partial struct PlayerAttackStateJob : IJobEntity
         OptimizedSkeletonAspect skeleton,
         ref PlayerAnimationClips anim)
     {
-        if (!anim.Clips.IsCreated || anim.Clips.Value.clips.Length <= 2)
+        if (!anim.Clips.IsCreated || anim.LastTransitionFrame == FrameCounter)
+            return;
+
+        if (anim.Clips.Value.clips.Length <= 2)
         {
             var idleState = IdleLookup.GetEnabledRefRW<PlayerIdleState>(entity);
             StateMachineUtility.SwitchState(attackState, idleState);
@@ -238,10 +248,9 @@ public partial struct PlayerAttackStateJob : IJobEntity
 
         ref var clip = ref anim.Clips.Value.clips[2];
 
-        // Если анимация атаки завершилась -> плавно переходим в Run или Idle
         if (anim.Time + DeltaTime >= clip.duration)
         {
-            PlayerAnimationHelper.StartTransition(ref skeleton, ref anim, 2, false, DeltaTime);
+            PlayerAnimationHelper.StartTransition(ref anim, FrameCounter);
             if (IsMoving)
             {
                 var runState = RunLookup.GetEnabledRefRW<PlayerRunState>(entity);

@@ -11,6 +11,8 @@ public struct PlayerAnimationClips : IComponentData
     public float BlendDuration;
     public float BlendElapsed;
     public bool IsBlending;
+    public bool NeedsStartBlend;     // Флаг: нужно запустить StartNewInertialBlend после SamplePose нового клипа
+    public int LastTransitionFrame;
 }
 
 [BakingType]

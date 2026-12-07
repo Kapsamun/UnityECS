@@ -122,6 +122,9 @@
         },
         {
             "m_Id": "1d6d559b9a4f4485a5087e87db326908"
+        },
+        {
+            "m_Id": "52b952ef1158452d811e456879ef9667"
         }
     ],
     "m_GroupDatas": [],
@@ -242,9 +245,9 @@
         {
             "m_OutputSlot": {
                 "m_Node": {
-                    "m_Id": "5dc4285035874309a9d55b82f275b3b6"
+                    "m_Id": "52b952ef1158452d811e456879ef9667"
                 },
-                "m_SlotId": 3
+                "m_SlotId": 0
             },
             "m_InputSlot": {
                 "m_Node": {
@@ -256,9 +259,9 @@
         {
             "m_OutputSlot": {
                 "m_Node": {
-                    "m_Id": "5dc4285035874309a9d55b82f275b3b6"
+                    "m_Id": "52b952ef1158452d811e456879ef9667"
                 },
-                "m_SlotId": 4
+                "m_SlotId": 1
             },
             "m_InputSlot": {
                 "m_Node": {
@@ -270,9 +273,9 @@
         {
             "m_OutputSlot": {
                 "m_Node": {
-                    "m_Id": "5dc4285035874309a9d55b82f275b3b6"
+                    "m_Id": "52b952ef1158452d811e456879ef9667"
                 },
-                "m_SlotId": 5
+                "m_SlotId": 2
             },
             "m_InputSlot": {
                 "m_Node": {
@@ -1025,6 +1028,29 @@
 
 {
     "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "2917b2dee4d44effa4fa3ac389a7f511",
+    "m_Id": 2,
+    "m_DisplayName": "Deformed Tangent",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Deformed Tangent",
+    "m_StageCapability": 1,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.Internal.Texture2DShaderProperty",
     "m_ObjectId": "29990a9d444748b0b217aac6a623f21f",
     "m_Guid": {
@@ -1295,6 +1321,29 @@
     "m_NormalMapSpace": 0,
     "m_EnableGlobalMipBias": true,
     "m_MipSamplingMode": 0
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "38445b8547a04448ae9cd95fe9da79c5",
+    "m_Id": 1,
+    "m_DisplayName": "Deformed Normal",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Deformed Normal",
+    "m_StageCapability": 1,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
 }
 
 {
@@ -1572,6 +1621,46 @@
 
 {
     "m_SGVersion": 0,
+    "m_Type": "Latios.Kinemation.Editor.ShaderGraphNodes.LatiosDeformNode",
+    "m_ObjectId": "52b952ef1158452d811e456879ef9667",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Latios Deform",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -104.80001068115235,
+            "y": -217.6000213623047,
+            "width": 152.0,
+            "height": 157.60003662109376
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "72f01e56630c4e8195de38a3b5d0e8ff"
+        },
+        {
+            "m_Id": "38445b8547a04448ae9cd95fe9da79c5"
+        },
+        {
+            "m_Id": "2917b2dee4d44effa4fa3ac389a7f511"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": true,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_source": 0
+}
+
+{
+    "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.UVMaterialSlot",
     "m_ObjectId": "5321ec1aac0c499a847ecc969c94f40a",
     "m_Id": 2,
@@ -1784,10 +1873,10 @@
         "m_Expanded": true,
         "m_Position": {
             "serializedVersion": "2",
-            "x": -414.9999694824219,
-            "y": 15.999995231628418,
-            "width": 271.0,
-            "height": 183.99996948242188
+            "x": -420.00006103515627,
+            "y": 5.600021839141846,
+            "width": 269.60003662109377,
+            "height": 181.60000610351563
         }
     },
     "m_Slots": [
@@ -2120,6 +2209,29 @@
     "m_ShaderOutputName": "Out",
     "m_StageCapability": 3,
     "m_BareResource": false
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "72f01e56630c4e8195de38a3b5d0e8ff",
+    "m_Id": 0,
+    "m_DisplayName": "Deformed Position",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Deformed Position",
+    "m_StageCapability": 1,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
 }
 
 {
