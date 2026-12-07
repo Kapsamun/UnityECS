@@ -2,15 +2,33 @@ using Unity.Burst;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
-using Unity.Transforms;
 
 [UpdateInGroup(typeof(SimulationSystemGroup))]
-[BurstCompile] //система будет скомпилирована Burst-ом (очень быстро).
+[UpdateBefore(typeof(MovementSystem))]
+[BurstCompile]
 public partial struct PlayerInputSystem : ISystem
 {
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
+        // ѕровер€ем, находитс€ ли игрок сейчас в состо€нии атаки
+        bool isAttacking = false;
+        foreach (var _ in SystemAPI.Query<RefRO<PlayerAttackState>>())
+        {
+            isAttacking = true;
+            break;
+        }
+
+        // ≈сли игрок атакует Ч запрещаем движение (скорость = 0)
+        if (isAttacking)
+        {
+            foreach (var velocity in SystemAPI.Query<RefRW<Velocity>>().WithAll<PlayerTag>())
+            {
+                velocity.ValueRW.Value = float3.zero;
+            }
+            return;
+        }
+
         float2 input = float2.zero;
 
         if (Input.GetKey(KeyCode.W))
