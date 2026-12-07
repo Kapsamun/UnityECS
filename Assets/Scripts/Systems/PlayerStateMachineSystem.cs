@@ -61,6 +61,69 @@ public partial struct PlayerStateMachineSystem : ISystem
 }
 
 // -------------------------------------------------------------
+// ОБЩИЙ BURST-ХЕЛПЕР ДЛЯ ПЛАВНЫХ ПЕРЕХОДОВ (INERTIAL BLEND)
+// -------------------------------------------------------------
+[BurstCompile]
+public static class PlayerAnimationHelper
+{
+    public const float DefaultBlendDuration = 0.2f;
+
+    [BurstCompile]
+    public static void StartTransition(
+        ref OptimizedSkeletonAspect skeleton,
+        ref PlayerAnimationClips anim,
+        int prevClipIndex,
+        bool prevLoop,
+        float deltaTime,
+        float blendDuration = DefaultBlendDuration)
+    {
+        // Сэмплируем последний кадр предыдущего клипа, чтобы зафиксировать инерцию костей
+        ref var prevClip = ref anim.Clips.Value.clips[prevClipIndex];
+        float prevTime = prevLoop
+            ? prevClip.LoopToClipTime(anim.Time)
+            : math.min(anim.Time, prevClip.duration);
+
+        prevClip.SamplePose(ref skeleton, prevTime, 1f);
+        skeleton.StartNewInertialBlend(math.max(deltaTime, 0.0001f), blendDuration);
+
+        anim.Time = 0f;
+        anim.BlendDuration = blendDuration;
+        anim.BlendElapsed = 0f;
+        anim.IsBlending = true;
+    }
+
+    [BurstCompile]
+    public static void SampleClip(
+        ref OptimizedSkeletonAspect skeleton,
+        ref PlayerAnimationClips anim,
+        int clipIndex,
+        float deltaTime,
+        bool loop)
+    {
+        anim.Time += deltaTime;
+        ref var clip = ref anim.Clips.Value.clips[clipIndex];
+
+        float sampleTime = loop
+            ? clip.LoopToClipTime(anim.Time)
+            : math.min(anim.Time, clip.duration);
+
+        clip.SamplePose(ref skeleton, sampleTime, 1f);
+
+        // Если активен плавный переход — накладываем инерционное смешивание
+        if (anim.IsBlending)
+        {
+            anim.BlendElapsed += deltaTime;
+            skeleton.InertialBlend(anim.BlendElapsed);
+
+            if (anim.BlendElapsed >= anim.BlendDuration)
+                anim.IsBlending = false;
+        }
+
+        skeleton.EndSamplingAndSync();
+    }
+}
+
+// -------------------------------------------------------------
 // СОСТОЯНИЕ 1: IDLE (клип 0)
 // -------------------------------------------------------------
 [BurstCompile]
@@ -84,24 +147,23 @@ public partial struct PlayerIdleStateJob : IJobEntity
 
         if (JustAttacked && anim.Clips.Value.clips.Length > 2)
         {
+            PlayerAnimationHelper.StartTransition(ref skeleton, ref anim, 0, true, DeltaTime, 0.1f);
             var attackState = AttackLookup.GetEnabledRefRW<PlayerAttackState>(entity);
             StateMachineUtility.SwitchState(idleState, attackState);
-            anim.Time = 0f;
+            PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, DeltaTime, false);
             return;
         }
 
         if (IsMoving)
         {
+            PlayerAnimationHelper.StartTransition(ref skeleton, ref anim, 0, true, DeltaTime);
             var runState = RunLookup.GetEnabledRefRW<PlayerRunState>(entity);
             StateMachineUtility.SwitchState(idleState, runState);
-            anim.Time = 0f;
+            PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 1, DeltaTime, true);
             return;
         }
 
-        anim.Time += DeltaTime;
-        ref var clip = ref anim.Clips.Value.clips[0];
-        clip.SamplePose(ref skeleton, clip.LoopToClipTime(anim.Time), 1f);
-        skeleton.EndSamplingAndSync();
+        PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 0, DeltaTime, true);
     }
 }
 
@@ -129,24 +191,23 @@ public partial struct PlayerRunStateJob : IJobEntity
 
         if (JustAttacked && anim.Clips.Value.clips.Length > 2)
         {
+            PlayerAnimationHelper.StartTransition(ref skeleton, ref anim, 1, true, DeltaTime, 0.1f);
             var attackState = AttackLookup.GetEnabledRefRW<PlayerAttackState>(entity);
             StateMachineUtility.SwitchState(runState, attackState);
-            anim.Time = 0f;
+            PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, DeltaTime, false);
             return;
         }
 
         if (!IsMoving)
         {
+            PlayerAnimationHelper.StartTransition(ref skeleton, ref anim, 1, true, DeltaTime);
             var idleState = IdleLookup.GetEnabledRefRW<PlayerIdleState>(entity);
             StateMachineUtility.SwitchState(runState, idleState);
-            anim.Time = 0f;
+            PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 0, DeltaTime, true);
             return;
         }
 
-        anim.Time += DeltaTime;
-        ref var clip = ref anim.Clips.Value.clips[1];
-        clip.SamplePose(ref skeleton, clip.LoopToClipTime(anim.Time), 1f);
-        skeleton.EndSamplingAndSync();
+        PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 1, DeltaTime, true);
     }
 }
 
@@ -175,27 +236,27 @@ public partial struct PlayerAttackStateJob : IJobEntity
             return;
         }
 
-        anim.Time += DeltaTime;
         ref var clip = ref anim.Clips.Value.clips[2];
 
-        // Проигрываем анимацию удара до конца, затем возвращаемся в Idle или Run
-        if (anim.Time >= clip.duration)
+        // Если анимация атаки завершилась -> плавно переходим в Run или Idle
+        if (anim.Time + DeltaTime >= clip.duration)
         {
-            anim.Time = 0f;
+            PlayerAnimationHelper.StartTransition(ref skeleton, ref anim, 2, false, DeltaTime);
             if (IsMoving)
             {
                 var runState = RunLookup.GetEnabledRefRW<PlayerRunState>(entity);
                 StateMachineUtility.SwitchState(attackState, runState);
+                PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 1, DeltaTime, true);
             }
             else
             {
                 var idleState = IdleLookup.GetEnabledRefRW<PlayerIdleState>(entity);
                 StateMachineUtility.SwitchState(attackState, idleState);
+                PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 0, DeltaTime, true);
             }
             return;
         }
 
-        clip.SamplePose(ref skeleton, anim.Time, 1f);
-        skeleton.EndSamplingAndSync();
+        PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, DeltaTime, false);
     }
 }
