@@ -1,7 +1,6 @@
 using Unity.Entities;
 using UnityEngine;
 using UnityEngine.UI;
-using Gal.Systems.Audio;
 public class GameUIController : MonoBehaviour
 {
     [Header("Ёлементы интерфейса")]

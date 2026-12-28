@@ -65,9 +65,7 @@ public partial struct PlayerStateMachineSystem : ISystem
     }
 }
 
-// -------------------------------------------------------------
-// ОБЩИЙ BURST-ХЕЛПЕР ДЛЯ ПЛАВНЫХ ПЕРЕХОДОВ (INERTIAL BLEND)
-// -------------------------------------------------------------
+// BURST-хелпер для плавных анимаций (INERTIAL BLEND)
 [BurstCompile]
 public static class PlayerAnimationHelper
 {
@@ -83,8 +81,8 @@ public static class PlayerAnimationHelper
         anim.BlendDuration = blendDuration;
         anim.BlendElapsed = 0f;
         anim.IsBlending = true;
-        anim.NeedsStartBlend = true;
-        anim.LastTransitionFrame = frameCounter;
+        anim.NeedsStartBlend = true; // Флаг: нужно запустить StartNewInertialBlend сразу после SamplePose нового клипа
+        anim.LastTransitionFrame = frameCounter; // Запоминаем номер кадра, чтобы вторая джоба в этом же кадре не сработала повторно
     }
 
     [BurstCompile]
@@ -102,10 +100,10 @@ public static class PlayerAnimationHelper
             ? clip.LoopToClipTime(anim.Time)
             : math.min(anim.Time, clip.duration);
 
-        // 1. Сначала сэмплируем НОВЫЙ клип (в previousLocals ещё лежит старый клип!)
+        //кости в нужную позу
         clip.SamplePose(ref skeleton, sampleTime, 1f);
 
-        // 2. Сразу после SamplePose запускаем StartNewInertialBlend между старым и новым клипом
+        //Сразу после SamplePose запускаем StartNewInertialBlend между старым и новым клипом
         if (anim.NeedsStartBlend)
         {
             float safeDt = math.max(deltaTime, 0.0001f);
@@ -113,7 +111,7 @@ public static class PlayerAnimationHelper
             anim.NeedsStartBlend = false;
         }
 
-        // 3. Применяем плавное инерционное смешивание
+        // Применяем плавное инерционное смешивание
         if (anim.IsBlending)
         {
             anim.BlendElapsed += deltaTime;
@@ -127,9 +125,6 @@ public static class PlayerAnimationHelper
     }
 }
 
-// -------------------------------------------------------------
-// СОСТОЯНИЕ 1: IDLE (клип 0)
-// -------------------------------------------------------------
 [BurstCompile]
 public partial struct PlayerIdleStateJob : IJobEntity
 {
@@ -172,9 +167,6 @@ public partial struct PlayerIdleStateJob : IJobEntity
     }
 }
 
-// -------------------------------------------------------------
-// СОСТОЯНИЕ 2: RUN (клип 1)
-// -------------------------------------------------------------
 [BurstCompile]
 public partial struct PlayerRunStateJob : IJobEntity
 {
@@ -217,9 +209,6 @@ public partial struct PlayerRunStateJob : IJobEntity
     }
 }
 
-// -------------------------------------------------------------
-// СОСТОЯНИЕ 3: ATTACK (клип 2)
-// -------------------------------------------------------------
 [BurstCompile]
 public partial struct PlayerAttackStateJob : IJobEntity
 {
