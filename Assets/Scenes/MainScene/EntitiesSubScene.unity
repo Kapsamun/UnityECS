@@ -272,6 +272,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   EnemyPrefab: {fileID: 375806019312496616, guid: f78a6d4e5888a08489a14ebff9f2e22d, type: 3}
+  PowerUpPrefab: {fileID: 8251233266231399597, guid: 53df54c4cecc3904cb1e03862cefcd89, type: 3}
 --- !u!1 &924790464
 GameObject:
   m_ObjectHideFlags: 0
@@ -700,28 +701,20 @@ MonoBehaviour:
   - WaitTimeBeforeWave: 2
     EnemiesInWave:
     - EnemyType: 0
-      Amount: 1
-    - EnemyType: 0
-      Amount: 1
-    - EnemyType: 0
-      Amount: 1
-    - EnemyType: 0
-      Amount: 1
-    - EnemyType: 0
-      Amount: 1
-  - WaitTimeBeforeWave: 5
+      Amount: 50
+  - WaitTimeBeforeWave: 12
     EnemiesInWave:
     - EnemyType: 0
-      Amount: 1
+      Amount: 150
+  - WaitTimeBeforeWave: 18
+    EnemiesInWave:
     - EnemyType: 0
-      Amount: 1
+      Amount: 300
+  - WaitTimeBeforeWave: 25
+    EnemiesInWave:
     - EnemyType: 0
-      Amount: 1
-    - EnemyType: 0
-      Amount: 1
-    - EnemyType: 0
-      Amount: 1
-  SpawnRadius: 20
+      Amount: 500
+  SpawnRadius: 22
 --- !u!1 &1748047204
 GameObject:
   m_ObjectHideFlags: 0

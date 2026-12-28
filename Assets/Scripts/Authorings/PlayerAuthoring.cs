@@ -5,13 +5,13 @@ using UnityEngine;
 public class PlayerAuthoring : MonoBehaviour
 {
     [Header("Characteristics")]
-    public float Health = 100f;
-    public float Speed = 8f;
+    public float Health = 200f;
+    public float Speed = 9f;
 
     [Header("Attack Settings")]
-    public float AttackRadius = 4f;   // Радиус сферы атаки
-    public float AttackDamage = 35f;  // Урон (у врага 30 HP, погибнет с 1 удара)
-    public float AttackCooldown = 0.3f;
+    public float AttackRadius = 6.5f;
+    public float AttackDamage = 40f;
+    public float AttackCooldown = 0.25f;
 }
 
 public class PlayerAuthoringBaker : Baker<PlayerAuthoring>
@@ -22,23 +22,23 @@ public class PlayerAuthoringBaker : Baker<PlayerAuthoring>
 
         AddComponent(entity, new Health
         {
-            Current = authoring.Health,
-            Max = authoring.Health
+            Current = authoring.Health > 0 ? authoring.Health : 200f,
+            Max = authoring.Health > 0 ? authoring.Health : 200f
         });
-        AddComponent(entity, new MoveSpeed { Value = authoring.Speed });
+        AddComponent(entity, new MoveSpeed { Value = authoring.Speed > 0 ? authoring.Speed : 9f });
         AddComponent(entity, new Velocity { Value = float3.zero });
 
-        // Защита от нулевых значений из инспектора
-        float radius = authoring.AttackRadius > 0 ? authoring.AttackRadius : 4f;
-        float damage = authoring.AttackDamage > 0 ? authoring.AttackDamage : 35f;
-        float cooldown = authoring.AttackCooldown > 0 ? authoring.AttackCooldown : 0.3f;
+        float radius = authoring.AttackRadius > 0 ? authoring.AttackRadius : 6.5f;
+        float damage = authoring.AttackDamage > 0 ? authoring.AttackDamage : 40f;
+        float cooldown = authoring.AttackCooldown > 0 ? authoring.AttackCooldown : 0.25f;
 
         AddComponent(entity, new AttackRadius
         {
             Value = radius,
             Damage = damage,
             Cooldown = cooldown,
-            Timer = 0f
+            Timer = 0f,
+            JustAttacked = false
         });
 
         AddComponent<PlayerTag>(entity);

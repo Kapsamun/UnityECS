@@ -17,13 +17,12 @@ public partial struct PlayerAttackSystem : ISystem
 
     public void OnUpdate(ref SystemState state)
     {
-        bool attackPressed = Input.GetKeyDown(KeyCode.E);
+        // РРіСЂРѕРє РјРѕР¶РµС‚ Р°С‚Р°РєРѕРІР°С‚СЊ РєР°Рє РєР»Р°РІРёС€РµР№ E, С‚Р°Рє Рё Р›РµРІРѕР№ РєРЅРѕРїРєРѕР№ РјС‹С€Рё (РµСЃР»Рё РёРіСЂР° РЅРµ РЅР° РїР°СѓР·Рµ)
+        bool attackPressed = Time.timeScale > 0f && (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0));
         float dt = SystemAPI.Time.DeltaTime;
 
         if (attackPressed)
         {
-            Debug.Log("<color=cyan>[PlayerAttack]</color> Нажата клавиша E! Запуск OverlapSphere...");
-
             if (AudioService.Instance != null && AudioService.Instance.PlayerAttackClip != null)
             {
                 Vector3 playerPos = SystemAPI.GetComponentRO<LocalTransform>(
@@ -65,13 +64,11 @@ public partial struct PlayerAttackJob : IJobEntity
     public bool AttackPressed;
 
     [ReadOnly] public ComponentLookup<EnemyTag> EnemyLookup;
-
-    // Разрешаем параллельным потокам записывать в один компонент Health (отключаем защиту параллельного доступа)
     [NativeDisableParallelForRestriction] public ComponentLookup<Health> HealthLookup;
 
     public void Execute(ref AttackRadius attack, in LocalTransform transform)
     {
-        attack.JustAttacked = false; // Сбрасываем флаг в начале каждого кадра
+        attack.JustAttacked = false;
 
         if (attack.Timer > 0f)
         {
@@ -84,10 +81,8 @@ public partial struct PlayerAttackJob : IJobEntity
             return;
 
         var filter = CollisionFilter.Default;
-
         var hits = new NativeList<DistanceHit>(Allocator.TempJob);
 
-        // Поиск коллайдеров в радиусе через CollisionWorld
         if (CollisionWorld.OverlapSphere(transform.Position, attack.Value, ref hits, filter))
         {
             for (int i = 0; i < hits.Length; i++)
@@ -104,7 +99,7 @@ public partial struct PlayerAttackJob : IJobEntity
         }
 
         attack.Timer = attack.Cooldown;
-        attack.JustAttacked = true; // Сообщаем State Machine, что атака только что произошла
+        attack.JustAttacked = true;
         hits.Dispose();
     }
 }

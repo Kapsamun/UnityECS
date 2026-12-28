@@ -1,4 +1,3 @@
-using System.Net.NetworkInformation;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -6,14 +5,24 @@ public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
 
-    [Header("UI элементы")]
-    [Tooltip("Панель Game Over, которая включается при гибели игрока")]
+    [Header("UI РїР°РЅРµР»Рё")]
+    [Tooltip("РџР°РЅРµР»СЊ Game Over, РєРѕС‚РѕСЂР°СЏ РІРєР»СЋС‡Р°РµС‚СЃСЏ РїСЂРё РіРёР±РµР»Рё РёРіСЂРѕРєР°")]
     public GameObject GameOverPanel;
+
+    [Tooltip("РџР°РЅРµР»СЊ РџРѕР±РµРґС‹ (РѕРїС†РёРѕРЅР°Р»СЊРЅРѕ)")]
+    public GameObject VictoryPanel;
+
+    [Tooltip("РџР°РЅРµР»СЊ РџР°СѓР·С‹ РїРѕ РєР»Р°РІРёС€Рµ Esc (РѕРїС†РёРѕРЅР°Р»СЊРЅРѕ)")]
+    public GameObject PausePanel;
+
+    private bool _isGameEnded;
+    private bool _isPaused;
 
     private void Awake()
     {
-        // Возвращаем нормальное время
         Time.timeScale = 1f;
+        _isGameEnded = false;
+        _isPaused = false;
 
         if (Instance != null && Instance != this)
         {
@@ -22,23 +31,38 @@ public class GameManager : MonoBehaviour
         }
         Instance = this;
 
-        if (GameOverPanel != null)
+        if (GameOverPanel != null) GameOverPanel.SetActive(false);
+        if (VictoryPanel != null) VictoryPanel.SetActive(false);
+        if (PausePanel != null) PausePanel.SetActive(false);
+    }
+
+    private void Update()
+    {
+        if (!_isGameEnded && Input.GetKeyDown(KeyCode.Escape))
         {
-            GameOverPanel.SetActive(false);
+            TogglePause();
         }
     }
 
+    public void TogglePause()
+    {
+        _isPaused = !_isPaused;
+        Time.timeScale = _isPaused ? 0f : 1f;
+
+        if (PausePanel != null)
+            PausePanel.SetActive(_isPaused);
+    }
+
     /// <summary>
-    /// Метод вызывается из PlayerDeathEventSystem ровно при смерти игрока
+    /// Р’С‹Р·С‹РІР°РµС‚СЃСЏ РёР· PlayerDeathEventSystem РїСЂРё РіРёР±РµР»Рё РёРіСЂРѕРєР°
     /// </summary>
     public void ShowGameOver()
     {
-        Debug.Log("<color=red>[GameManager]</color> Игрок погиб! Включаем экран Game Over.");
+        if (_isGameEnded) return;
+        _isGameEnded = true;
 
         if (GameOverPanel != null)
-        {
             GameOverPanel.SetActive(true);
-        }
 
         if (AudioService.Instance != null)
         {
@@ -57,12 +81,34 @@ public class GameManager : MonoBehaviour
             }
         }
 
+        Time.timeScale = 0f;
+    }
+
+    /// <summary>
+    /// Р’С‹Р·С‹РІР°РµС‚СЃСЏ РёР· GameStatsSystem РїСЂРё РїРѕР±РµРґРµ (РІСЃРµ РІРѕР»РЅС‹ Р·Р°С‡РёС‰РµРЅС‹)
+    /// </summary>
+    public void ShowVictory()
+    {
+        if (_isGameEnded) return;
+        _isGameEnded = true;
+
+        Debug.Log("<color=green>[GameManager]</color> РџРћР‘Р•Р”Рђ! Р’СЃРµ РІРѕР»РЅС‹ РІСЂР°РіРѕРІ СѓРЅРёС‡С‚РѕР¶РµРЅС‹!");
+
+        if (VictoryPanel != null)
+            VictoryPanel.SetActive(true);
+        else if (GameOverPanel != null)
+            GameOverPanel.SetActive(true);
+
+        if (AudioService.Instance != null)
+        {
+            AudioService.Instance.StopBackgroundMusic();
+        }
 
         Time.timeScale = 0f;
     }
 
     /// <summary>
-    /// Кнопка перезапуска
+    /// РљРЅРѕРїРєР° РїРµСЂРµР·Р°РїСѓСЃРєР°
     /// </summary>
     public void RestartGame()
     {

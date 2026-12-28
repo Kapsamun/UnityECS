@@ -97,11 +97,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dc8e8842ece0e3041afab474be5f9144, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Health: 100
-  Speed: 8
-  AttackRadius: 3
-  AttackDamage: 10
-  AttackCooldown: 0.5
+  Health: 200
+  Speed: 9
+  AttackRadius: 6.5
+  AttackDamage: 40
+  AttackCooldown: 0.25
 --- !u!1001 &2542093143992286929
 PrefabInstance:
   m_ObjectHideFlags: 0

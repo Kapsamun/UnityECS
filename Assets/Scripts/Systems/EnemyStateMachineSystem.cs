@@ -29,7 +29,7 @@ public partial struct EnemyStateMachineSystem : ISystem
         var grid = SystemAPI.GetComponentRO<FlowFieldGrid>(gridEntity).ValueRO;
         var flowBuffer = SystemAPI.GetBuffer<FlowFieldDirection>(gridEntity).AsNativeArray();
 
-        // джоба преследование
+        // 1. Р”Р–РћР‘Рђ CHASE (РџСЂРµСЃР»РµРґРѕРІР°РЅРёРµ РїРѕ Flow Field)
         var chaseJob = new EnemyChaseStateJob
         {
             PlayerPos = playerPos,
@@ -40,7 +40,7 @@ public partial struct EnemyStateMachineSystem : ISystem
         };
         state.Dependency = chaseJob.ScheduleParallel(state.Dependency);
 
-        // джоба атака с кулдауном
+        // 2. Р”Р–РћР‘Рђ ATTACK (РђС‚Р°РєР° СЃ РєСѓР»РґР°СѓРЅРѕРј)
         var attackJob = new EnemyAttackStateJob
         {
             DeltaTime = dt,
@@ -51,7 +51,7 @@ public partial struct EnemyStateMachineSystem : ISystem
         };
         state.Dependency = attackJob.ScheduleParallel(state.Dependency);
 
-        // джоба покоя
+        // 3. Р”Р–РћР‘Рђ IDLE (РћР¶РёРґР°РЅРёРµ РЅР° Р±РѕР»СЊС€РѕР№ РґРёСЃС‚Р°РЅС†РёРё)
         var idleJob = new EnemyIdleStateJob
         {
             PlayerPos = playerPos,
@@ -60,7 +60,6 @@ public partial struct EnemyStateMachineSystem : ISystem
         state.Dependency = idleJob.ScheduleParallel(state.Dependency);
     }
 }
-
 
 [BurstCompile]
 [WithAll(typeof(EnemyTag))]
@@ -84,7 +83,6 @@ public partial struct EnemyChaseStateJob : IJobEntity
     {
         float distSq = math.distancesq(PlayerPos, transform.Position);
 
-        // Если подошли на дистанцию удара -> переход в AttackState
         if (distSq <= attackData.Radius * attackData.Radius)
         {
             var attackState = AttackStateLookup.GetEnabledRefRW<EnemyAttackState>(entity);
@@ -93,8 +91,7 @@ public partial struct EnemyChaseStateJob : IJobEntity
             return;
         }
 
-        // Если игрок слишком далеко (> 22м) -> переход в IdleState
-        if (distSq > 22f * 22f)
+        if (distSq > 45f * 45f)
         {
             var idleState = IdleStateLookup.GetEnabledRefRW<EnemyIdleState>(entity);
             StateMachineUtility.SwitchState(chaseState, idleState);
@@ -102,7 +99,6 @@ public partial struct EnemyChaseStateJob : IJobEntity
             return;
         }
 
-        // Движение по Flow Field
         int cellX = (int)math.floor((transform.Position.x - Grid.Origin.x) / Grid.CellSize);
         int cellZ = (int)math.floor((transform.Position.z - Grid.Origin.z) / Grid.CellSize);
 
@@ -123,7 +119,6 @@ public partial struct EnemyChaseStateJob : IJobEntity
     }
 }
 
-
 [BurstCompile]
 [WithAll(typeof(EnemyTag))]
 [WithNone(typeof(DeadTag))]
@@ -143,11 +138,10 @@ public partial struct EnemyAttackStateJob : IJobEntity
         ref Velocity velocity,
         in LocalTransform transform)
     {
-        velocity.Value = float3.zero; // Во время атаки стоим на месте
+        velocity.Value = float3.zero;
 
         float distSq = math.distancesq(PlayerPos, transform.Position);
 
-        // Если игрок отошел дальше дистанции атаки -> возвращаемся в ChaseState
         if (distSq > (attackData.Radius + 0.3f) * (attackData.Radius + 0.3f))
         {
             var chaseState = ChaseStateLookup.GetEnabledRefRW<EnemyChaseState>(entity);
@@ -155,13 +149,11 @@ public partial struct EnemyAttackStateJob : IJobEntity
             return;
         }
 
-        // Уменьшаем таймер кулдауна
         if (attackData.Timer > 0f)
         {
             attackData.Timer -= DeltaTime;
         }
 
-        // Нанесение удара по кулдауну
         if (attackData.Timer <= 0f)
         {
             if (HealthLookup.HasComponent(PlayerEntity))
@@ -194,8 +186,7 @@ public partial struct EnemyIdleStateJob : IJobEntity
 
         float distSq = math.distancesq(PlayerPos, transform.Position);
 
-        // Если игрок подошел ближе 20м 
-        if (distSq <= 20f * 20f)
+        if (distSq <= 40f * 40f)
         {
             var chaseState = ChaseStateLookup.GetEnabledRefRW<EnemyChaseState>(entity);
             StateMachineUtility.SwitchState(idleState, chaseState);

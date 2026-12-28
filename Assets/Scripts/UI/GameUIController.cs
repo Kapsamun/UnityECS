@@ -1,27 +1,30 @@
 using Unity.Entities;
 using UnityEngine;
 using UnityEngine.UI;
+
 public class GameUIController : MonoBehaviour
 {
-    [Header("Элементы интерфейса")]
-    [Tooltip("Слайдер здоровья игрока")]
+    [Header("РћСЃРЅРѕРІРЅС‹Рµ СЌР»РµРјРµРЅС‚С‹ РёРЅС‚РµСЂС„РµР№СЃР°")]
     public Slider HealthSlider;
-
-    [Tooltip("Текстовое поле для вывода числового значения HP")]
     public Text HealthText;
-
-    [Tooltip("Текстовое поле для номера текущей волны")]
     public Text WaveText;
+
+    [Header("Р”РѕРїРѕР»РЅРёС‚РµР»СЊРЅР°СЏ СЃС‚Р°С‚РёСЃС‚РёРєР° (РѕРїС†РёРѕРЅР°Р»СЊРЅРѕ)")]
+    public Text KillsText;
+    public Text EnemiesLeftText;
+    public Text TimerText;
+    public Text BuffsText;
 
     private EntityManager _entityManager;
     private EntityQuery _playerQuery;
     private EntityQuery _waveQuery;
+    private EntityQuery _statsQuery;
+    private EntityQuery _buffsQuery;
 
     private float _lastHealth = -1f;
 
     private void Start()
     {
-        // Получаем доступ к миру ECS по умолчанию
         if (World.DefaultGameObjectInjectionWorld != null)
         {
             _entityManager = World.DefaultGameObjectInjectionWorld.EntityManager;
@@ -34,6 +37,14 @@ public class GameUIController : MonoBehaviour
             _waveQuery = _entityManager.CreateEntityQuery(
                 ComponentType.ReadOnly<WaveState>()
             );
+
+            _statsQuery = _entityManager.CreateEntityQuery(
+                ComponentType.ReadOnly<GameStats>()
+            );
+
+            _buffsQuery = _entityManager.CreateEntityQuery(
+                ComponentType.ReadOnly<PlayerBuffs>()
+            );
         }
     }
 
@@ -45,14 +56,11 @@ public class GameUIController : MonoBehaviour
         if (!_playerQuery.IsEmpty)
         {
             Entity playerEntity = _playerQuery.GetSingletonEntity();
-            // Считываем компонент Health через EntityManager
             Health playerHealth = _entityManager.GetComponentData<Health>(playerEntity);
 
-            // Инициализируем при первом кадре
             if (_lastHealth < 0f)
                 _lastHealth = playerHealth.Current;
 
-            // Если здоровье уменьшилось, но игрок ещё жив — играем звук получения урона
             if (playerHealth.Current < _lastHealth && playerHealth.Current > 0f)
             {
                 if (AudioService.Instance != null && AudioService.Instance.PlayerHurtClip != null)
@@ -81,9 +89,28 @@ public class GameUIController : MonoBehaviour
         }
         else
         {
-            // Если игрок уничтожен — показываем 0 HP
             if (HealthSlider != null) HealthSlider.value = 0;
             if (HealthText != null) HealthText.text = "HP: 0";
+        }
+
+        int totalWaves = 0;
+        if (!_statsQuery.IsEmpty)
+        {
+            GameStats stats = _entityManager.GetComponentData<GameStats>(_statsQuery.GetSingletonEntity());
+            totalWaves = stats.TotalWaves;
+
+            if (KillsText != null)
+                KillsText.text = $"РЈР±РёС‚Рѕ: {stats.KilledEnemies}";
+
+            if (EnemiesLeftText != null)
+                EnemiesLeftText.text = $"Р’СЂР°РіРѕРІ: {stats.AliveEnemies}";
+
+            if (TimerText != null)
+            {
+                int minutes = Mathf.FloorToInt(stats.SurvivalTime / 60f);
+                int seconds = Mathf.FloorToInt(stats.SurvivalTime % 60f);
+                TimerText.text = $"{minutes:00}:{seconds:00}";
+            }
         }
 
         if (!_waveQuery.IsEmpty)
@@ -93,7 +120,28 @@ public class GameUIController : MonoBehaviour
 
             if (WaveText != null)
             {
-                WaveText.text = $"Волна: {waveState.CurrentWaveIndex + 1}";
+                int shownWave = totalWaves > 0
+                    ? Mathf.Min(waveState.CurrentWaveIndex + 1, totalWaves)
+                    : waveState.CurrentWaveIndex + 1;
+
+                WaveText.text = totalWaves > 0
+                    ? $"Р’РѕР»РЅР°: {shownWave} / {totalWaves}"
+                    : $"Р’РѕР»РЅР°: {shownWave}";
+            }
+        }
+        if (BuffsText != null)
+        {
+            if (!_buffsQuery.IsEmpty)
+            {
+                PlayerBuffs buffs = _entityManager.GetComponentData<PlayerBuffs>(_buffsQuery.GetSingletonEntity());
+                string info = "";
+                if (buffs.SpeedBoostTimer > 0f) info += $"РЈСЃРєРѕСЂРµРЅРёРµ: {Mathf.CeilToInt(buffs.SpeedBoostTimer)}СЃ  ";
+                if (buffs.AttackBoostTimer > 0f) info += $"РЇСЂРѕСЃС‚СЊ: {Mathf.CeilToInt(buffs.AttackBoostTimer)}СЃ";
+                BuffsText.text = info;
+            }
+            else
+            {
+                BuffsText.text = "";
             }
         }
     }

@@ -12,7 +12,7 @@ public partial struct FlowFieldSystem : ISystem
 {
     private const int GridWidth = 40;
     private const int GridHeight = 40;
-    private const float CellSize = 1.5f; 
+    private const float CellSize = 1.5f;  // РЎРµС‚РєР° 60x60 РјРµС‚СЂРѕРІ
     private const float OriginX = -30f;
     private const float OriginZ = -30f;
 
@@ -28,11 +28,17 @@ public partial struct FlowFieldSystem : ISystem
             Width = GridWidth,
             Height = GridHeight,
             CellSize = CellSize,
-            Origin = new float3(OriginX, 0, OriginZ)
+            Origin = new float3(OriginX, 0, OriginZ),
+            LastTargetIndex = -1,
+            ObstaclesBaked = false
         });
 
-        var buffer = state.EntityManager.AddBuffer<FlowFieldDirection>(gridEntity);
-        buffer.ResizeUninitialized(GridWidth * GridHeight); //сразу выделяет память ровно, чтобы каждый кадр потом не тратить время на расширение массива, а просто перезаписывать готовые ячейки.
+        int totalCells = GridWidth * GridHeight;
+        var dirBuffer = state.EntityManager.AddBuffer<FlowFieldDirection>(gridEntity);
+        dirBuffer.ResizeUninitialized(totalCells);
+
+        var blockedBuffer = state.EntityManager.AddBuffer<FlowFieldBlocked>(gridEntity);
+        blockedBuffer.ResizeUninitialized(totalCells);
     }
 
     [BurstCompile]
@@ -43,76 +49,75 @@ public partial struct FlowFieldSystem : ISystem
 
         float3 playerPos = SystemAPI.GetComponentRO<LocalTransform>(playerEntity).ValueRO.Position;
 
-        var collisionWorld = SystemAPI.GetSingleton<PhysicsWorldSingleton>().CollisionWorld;
-        var playerLookup = SystemAPI.GetComponentLookup<PlayerTag>(true);
-        var enemyLookup = SystemAPI.GetComponentLookup<EnemyTag>(true);
-
         var gridEntity = SystemAPI.GetSingletonEntity<FlowFieldGrid>();
-        var directionsBuffer = SystemAPI.GetBuffer<FlowFieldDirection>(gridEntity);
+        var grid = SystemAPI.GetComponentRW<FlowFieldGrid>(gridEntity);
+        var blockedBuffer = SystemAPI.GetBuffer<FlowFieldBlocked>(gridEntity);
 
         int totalCells = GridWidth * GridHeight;
-        var isBlocked = new NativeArray<bool>(totalCells, Allocator.Temp);
-        var integrationField = new NativeArray<int>(totalCells, Allocator.Temp);
 
-        for (int i = 0; i < totalCells; i++)
+        // --- 1. РЎРљРђРќРР РЈР•Рњ РЎРўРђРўРР§Р•РЎРљРР• РџР Р•РџРЇРўРЎРўР’РРЇ РўРћР›Р¬РљРћ 1 Р РђР— ---
+        if (!grid.ValueRO.ObstaclesBaked)
         {
-            integrationField[i] = int.MaxValue;
-        }
+            var collisionWorld = SystemAPI.GetSingleton<PhysicsWorldSingleton>().CollisionWorld;
+            var hits = new NativeList<DistanceHit>(Allocator.Temp);
 
-        var filter = new CollisionFilter
-        {
-            BelongsTo = ~0u,
-            CollidesWith = ~0u,
-            GroupIndex = 0
-        };
-
-        var hits = new NativeList<DistanceHit>(Allocator.Temp);
-
-        // сканирование препятствий
-        for (int z = 0; z < GridHeight; z++)
-        {
-            for (int x = 0; x < GridWidth; x++)
+            for (int z = 0; z < GridHeight; z++)
             {
-                int index = z * GridWidth + x;
-                float3 cellCenter = new float3(
-                    OriginX + (x + 0.5f) * CellSize,
-                    1.0f,
-                    OriginZ + (z + 0.5f) * CellSize
-                );
-
-                hits.Clear();
-                
-                if (collisionWorld.OverlapSphere(cellCenter, CellSize * 0.65f, ref hits, filter))
+                for (int x = 0; x < GridWidth; x++)
                 {
-                    for (int h = 0; h < hits.Length; h++)
+                    int index = z * GridWidth + x;
+                    float3 cellCenter = new float3(
+                        OriginX + (x + 0.5f) * CellSize,
+                        1.0f,
+                        OriginZ + (z + 0.5f) * CellSize
+                    );
+
+                    hits.Clear();
+                    bool blocked = false;
+
+                    // IgnoreTriggers РёРіРЅРѕСЂРёСЂСѓРµС‚ РєРѕР»Р»Р°Р№РґРµСЂС‹ РёРіСЂРѕРєР° Рё РІСЂР°РіРѕРІ, РїСЂРѕРІРµСЂСЏСЏ С‚РѕР»СЊРєРѕ С‚РІС‘СЂРґС‹Рµ СЃС‚РµРЅС‹
+                    if (collisionWorld.OverlapSphere(cellCenter, CellSize * 0.65f, ref hits,
+                        CollisionFilter.Default, QueryInteraction.IgnoreTriggers))
                     {
-                        Entity hitEntity = hits[h].Entity;
-                        if (!playerLookup.HasComponent(hitEntity) && !enemyLookup.HasComponent(hitEntity))
-                        {
-                            isBlocked[index] = true;
-                            break;
-                        }
+                        if (hits.Length > 0)
+                            blocked = true;
                     }
+
+                    blockedBuffer[index] = new FlowFieldBlocked { IsBlocked = blocked };
                 }
             }
-        }
-        hits.Dispose();
 
-        // целевая клетка (игрок)
+            hits.Dispose();
+            grid.ValueRW.ObstaclesBaked = true;
+        }
+
+        // --- 2. Р¦Р•Р›Р•Р’РђРЇ РљР›Р•РўРљРђ (РР“Р РћРљ) ---
         int targetX = (int)math.floor((playerPos.x - OriginX) / CellSize);
         int targetZ = (int)math.floor((playerPos.z - OriginZ) / CellSize);
         targetX = math.clamp(targetX, 0, GridWidth - 1);
         targetZ = math.clamp(targetZ, 0, GridHeight - 1);
 
         int targetIndex = targetZ * GridWidth + targetX;
+
+        // Р•СЃР»Рё РёРіСЂРѕРє РѕСЃС‚Р°Р»СЃСЏ РІ С‚РѕР№ Р¶Рµ РєР»РµС‚РєРµ, РїРѕР»Рµ РЅР°РїСЂР°РІР»РµРЅРёР№ СѓР¶Рµ Р°РєС‚СѓР°Р»СЊРЅРѕ вЂ” СЌРєРѕРЅРѕРјРёРј ~99% CPU!
+        if (targetIndex == grid.ValueRO.LastTargetIndex)
+            return;
+
+        grid.ValueRW.LastTargetIndex = targetIndex;
+
+        var directionsBuffer = SystemAPI.GetBuffer<FlowFieldDirection>(gridEntity);
+        var integrationField = new NativeArray<int>(totalCells, Allocator.Temp);
+
+        for (int i = 0; i < totalCells; i++)
+        {
+            integrationField[i] = int.MaxValue;
+        }
         integrationField[targetIndex] = 0;
 
-        // алгоритм
+        // --- 3. Р’РћР›РќРћР’РћР™ РђР›Р“РћР РРўРњ (BFS) ---
         var queue = new NativeQueue<int>(Allocator.Temp);
         queue.Enqueue(targetIndex);
 
-
-        //задаем 4 направления
         int4 dX = new int4(0, 0, -1, 1);
         int4 dZ = new int4(1, -1, 0, 0);
 
@@ -123,7 +128,6 @@ public partial struct FlowFieldSystem : ISystem
             int curZ = currentIndex / GridWidth;
             int currentCost = integrationField[currentIndex];
 
-            //проверяем соседей 
             for (int i = 0; i < 4; i++)
             {
                 int nX = curX + dX[i];
@@ -132,7 +136,7 @@ public partial struct FlowFieldSystem : ISystem
                 if (nX >= 0 && nX < GridWidth && nZ >= 0 && nZ < GridHeight)
                 {
                     int neighborIndex = nZ * GridWidth + nX;
-                    if (!isBlocked[neighborIndex])
+                    if (!blockedBuffer[neighborIndex].IsBlocked)
                     {
                         int newCost = currentCost + 1;
                         if (newCost < integrationField[neighborIndex])
@@ -146,8 +150,7 @@ public partial struct FlowFieldSystem : ISystem
         }
         queue.Dispose();
 
-        // расчет поля векторов - превращаем веса в направления по которым бегут враги
-
+        // --- 4. Р РђРЎР§Р•Рў РџРћР›РЇ Р’Р•РљРўРћР РћР’ ---
         for (int z = 0; z < GridHeight; z++)
         {
             for (int x = 0; x < GridWidth; x++)
@@ -160,33 +163,31 @@ public partial struct FlowFieldSystem : ISystem
                     continue;
                 }
 
-                // Если клетка заблокирована — ищем ближайшего свободного соседа, чтобы вывести врага наружу, а не стопорить
-                int minCost = isBlocked[index] ? int.MaxValue : integrationField[index];
+                bool selfBlocked = blockedBuffer[index].IsBlocked;
+                int minCost = selfBlocked ? int.MaxValue : integrationField[index];
                 float2 bestDir = float2.zero;
 
-               //проходимся по всем соседям вокруг клетки
                 for (int dz = -1; dz <= 1; dz++)
                 {
                     for (int dx = -1; dx <= 1; dx++)
                     {
-                        if (dx == 0 && dz == 0) continue; //себя пропускам
+                        if (dx == 0 && dz == 0) continue;
 
                         int nX = x + dx;
                         int nZ = z + dz;
 
                         if (nX < 0 || nX >= GridWidth || nZ < 0 || nZ >= GridHeight)
-                            continue;// за пределы не выходим
-
-                        int neighborIndex = nZ * GridWidth + nX;
-                        if (isBlocked[neighborIndex])
                             continue;
 
-                        // Запрещаем срезать угол по диагонали, если хотя бы одна из прилегающих прямых клеток занята кубом
-                        if (!isBlocked[index] && dx != 0 && dz != 0)
+                        int neighborIndex = nZ * GridWidth + nX;
+                        if (blockedBuffer[neighborIndex].IsBlocked)
+                            continue;
+
+                        if (!selfBlocked && dx != 0 && dz != 0)
                         {
                             int side1 = z * GridWidth + (x + dx);
                             int side2 = (z + dz) * GridWidth + x;
-                            if (isBlocked[side1] || isBlocked[side2])
+                            if (blockedBuffer[side1].IsBlocked || blockedBuffer[side2].IsBlocked)
                                 continue;
                         }
 
@@ -207,7 +208,6 @@ public partial struct FlowFieldSystem : ISystem
             }
         }
 
-        isBlocked.Dispose();
         integrationField.Dispose();
     }
 }

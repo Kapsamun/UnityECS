@@ -1,4 +1,3 @@
-// Assets/Scripts/Systems/DebugDamageSystem.cs
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -16,40 +15,16 @@ public partial struct DebugDamageSystem : ISystem
 
     public void OnUpdate(ref SystemState state)
     {
-        // Отслеживаем изменение здоровья игрока (контактный урон от физики)
         foreach (var health in SystemAPI.Query<RefRO<Health>>().WithAll<PlayerTag>())
         {
             float current = health.ValueRO.Current;
-            if (current < _lastPlayerHealth - 0.5f) // если сняли больше 0.5 HP
+            if (current < _lastPlayerHealth - 0.5f)
             {
-                Debug.Log($"<color=red>[Контактный урон]</color> Игрок атакован врагом! Текущее HP: {current:F1}");
                 _lastPlayerHealth = current;
             }
         }
 
-        // ЛКМ — отладочный урон всем врагам
-        if (Input.GetKeyDown(KeyCode.Mouse0))
-        {
-            foreach (var health in SystemAPI.Query<RefRW<Health>>()
-                                            .WithAll<EnemyTag>()
-                                            .WithNone<DeadTag>())
-            {
-                health.ValueRW.Current = math.max(0, health.ValueRO.Current - 15f);
-            }
-            Debug.Log("Damaged all enemies by 15");
-        }
-
-        // K — ручное отнятие 25 HP
-        if (Input.GetKeyDown(KeyCode.K))
-        {
-            foreach (var health in SystemAPI.Query<RefRW<Health>>().WithAll<PlayerTag>())
-            {
-                health.ValueRW.Current = math.max(0, health.ValueRO.Current - 25f);
-                Debug.Log($"Player Health: {health.ValueRO.Current}");
-            }
-        }
-
-        // H — проверить текущее здоровье игрока
+        // H вЂ” РІС‹РІРµСЃС‚Рё С‚РµРєСѓС‰РµРµ Р·РґРѕСЂРѕРІСЊРµ РёРіСЂРѕРєР° РІ РєРѕРЅСЃРѕР»СЊ
         if (Input.GetKeyDown(KeyCode.H))
         {
             foreach (var health in SystemAPI.Query<RefRW<Health>>().WithAll<PlayerTag>())

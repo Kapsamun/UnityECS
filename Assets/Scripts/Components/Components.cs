@@ -30,6 +30,7 @@ public struct TargetPosition : IComponentData
 public struct PrefabsHolder : IComponentData
 {
     public Entity EnemyPrefab;
+    public Entity PowerUpPrefab;
 }
 
 public enum EnemyType : byte
@@ -44,7 +45,7 @@ public struct WavesBlob
 }
 
 /// <summary>
-/// Одна волна: пауза перед стартом + список групп врагов.
+/// пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ + пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
 /// </summary>
 public struct Wave
 {
@@ -53,7 +54,7 @@ public struct Wave
 }
 
 /// <summary>
-/// Сколько врагов какого типа спавнить в волне.
+/// пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ.
 /// </summary>
 public struct EnemyInWave
 {
@@ -62,7 +63,7 @@ public struct EnemyInWave
 }
 
 /// <summary>
-/// Компонент-держатель ссылки на Blob
+/// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ-пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ Blob
 /// </summary>
 public struct WavesHolder : IComponentData
 {
@@ -70,19 +71,32 @@ public struct WavesHolder : IComponentData
 }
 
 /// <summary>
-/// Runtime-состояние контроллера волн (какой номер волны, таймер).
+/// Runtime-пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅ).
 /// </summary>
 public struct WaveState : IComponentData
 {
     public int CurrentWaveIndex;
     public float Timer;
-    public bool IsWaiting;      // ждём WaitTimeBeforeWave
+    public bool IsWaiting;      // пїЅпїЅпїЅ WaitTimeBeforeWave
     public bool AllWavesDone;
-    public float SpawnRadius;   // радиус спавна вокруг игрока
+    public float SpawnRadius;   // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 }
 
 /// <summary>
-/// Метка: entity должна быть уничтожена.
-/// HealthSystem ставит тег, DeathSystem уничтожает через ECB.
+/// пїЅпїЅпїЅпїЅпїЅ: entity пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
+/// HealthSystem пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ, DeathSystem пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ ECB.
 /// </summary>
 public struct DeadTag : IComponentData { }
+
+/// <summary>
+/// Р“Р»РѕР±Р°Р»СЊРЅР°СЏ СЃС‚Р°С‚РёСЃС‚РёРєР° РёРіСЂРѕРІРѕР№ СЃРµСЃСЃРёРё (РЎРёРЅРіР»С‚РѕРЅ).
+/// </summary>
+public struct GameStats : IComponentData
+{
+    public int TotalSpawnedEnemies;
+    public int AliveEnemies;
+    public int KilledEnemies;
+    public int TotalWaves;
+    public float SurvivalTime;
+    public bool IsVictory;
+}

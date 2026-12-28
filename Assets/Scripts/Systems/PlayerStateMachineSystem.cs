@@ -65,7 +65,7 @@ public partial struct PlayerStateMachineSystem : ISystem
     }
 }
 
-// BURST-хелпер для плавных анимаций (INERTIAL BLEND)
+// BURST-пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ (INERTIAL BLEND)
 [BurstCompile]
 public static class PlayerAnimationHelper
 {
@@ -81,8 +81,8 @@ public static class PlayerAnimationHelper
         anim.BlendDuration = blendDuration;
         anim.BlendElapsed = 0f;
         anim.IsBlending = true;
-        anim.NeedsStartBlend = true; // Флаг: нужно запустить StartNewInertialBlend сразу после SamplePose нового клипа
-        anim.LastTransitionFrame = frameCounter; // Запоминаем номер кадра, чтобы вторая джоба в этом же кадре не сработала повторно
+        anim.NeedsStartBlend = true; // пїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ StartNewInertialBlend пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ SamplePose пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
+        anim.LastTransitionFrame = frameCounter; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
     }
 
     [BurstCompile]
@@ -100,10 +100,10 @@ public static class PlayerAnimationHelper
             ? clip.LoopToClipTime(anim.Time)
             : math.min(anim.Time, clip.duration);
 
-        //кости в нужную позу
+        //пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
         clip.SamplePose(ref skeleton, sampleTime, 1f);
 
-        //Сразу после SamplePose запускаем StartNewInertialBlend между старым и новым клипом
+        //пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ SamplePose пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ StartNewInertialBlend пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
         if (anim.NeedsStartBlend)
         {
             float safeDt = math.max(deltaTime, 0.0001f);
@@ -111,7 +111,7 @@ public static class PlayerAnimationHelper
             anim.NeedsStartBlend = false;
         }
 
-        // Применяем плавное инерционное смешивание
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
         if (anim.IsBlending)
         {
             anim.BlendElapsed += deltaTime;
@@ -150,7 +150,7 @@ public partial struct PlayerIdleStateJob : IJobEntity
             PlayerAnimationHelper.StartTransition(ref anim, FrameCounter, 0.25f);
             var attackState = AttackLookup.GetEnabledRefRW<PlayerAttackState>(entity);
             StateMachineUtility.SwitchState(idleState, attackState);
-            PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, DeltaTime, false);
+            PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, DeltaTime * 2.5f, false);
             return;
         }
 
@@ -192,7 +192,7 @@ public partial struct PlayerRunStateJob : IJobEntity
             PlayerAnimationHelper.StartTransition(ref anim, FrameCounter, 0.25f);
             var attackState = AttackLookup.GetEnabledRefRW<PlayerAttackState>(entity);
             StateMachineUtility.SwitchState(runState, attackState);
-            PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, DeltaTime, false);
+            PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, DeltaTime * 2.5f, false);
             return;
         }
 
@@ -237,7 +237,7 @@ public partial struct PlayerAttackStateJob : IJobEntity
 
         ref var clip = ref anim.Clips.Value.clips[2];
 
-        if (anim.Time + DeltaTime >= clip.duration)
+        float attackDt = DeltaTime * 2.5f; if (anim.Time + attackDt >= clip.duration)
         {
             PlayerAnimationHelper.StartTransition(ref anim, FrameCounter);
             if (IsMoving)
@@ -255,6 +255,6 @@ public partial struct PlayerAttackStateJob : IJobEntity
             return;
         }
 
-        PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, DeltaTime, false);
+        PlayerAnimationHelper.SampleClip(ref skeleton, ref anim, 2, attackDt, false);
     }
 }

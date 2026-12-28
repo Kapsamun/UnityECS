@@ -2,12 +2,15 @@ using Unity.Entities;
 using UnityEngine;
 
 /// <summary>
-/// Authoring для Singleton-хранилища префабов.
+/// Authoring РґР»СЏ Singleton-С…СЂР°РЅРёР»РёС‰Р° РїСЂРµС„Р°Р±РѕРІ.
 /// </summary>
 public class PrefabsHolderAuthoring : MonoBehaviour
 {
-    [Tooltip("Префаб врага (GameObject с EnemyAuthoring)")]
+    [Tooltip("РџСЂРµС„Р°Р± РІСЂР°РіР° (GameObject СЃ EnemyAuthoring)")]
     public GameObject EnemyPrefab;
+
+    [Tooltip("РџСЂРµС„Р°Р± Р±РѕРЅСѓСЃР°/СѓСЃРёР»РёС‚РµР»СЏ (GameObject СЃ PowerUpAuthoring)")]
+    public GameObject PowerUpPrefab;
 }
 
 public class PrefabsHolderAuthoringBaker : Baker<PrefabsHolderAuthoring>
@@ -18,7 +21,12 @@ public class PrefabsHolderAuthoringBaker : Baker<PrefabsHolderAuthoring>
 
         AddComponent(entity, new PrefabsHolder
         {
-            EnemyPrefab = GetEntity(authoring.EnemyPrefab, TransformUsageFlags.Dynamic)
+            EnemyPrefab = authoring.EnemyPrefab != null
+                ? GetEntity(authoring.EnemyPrefab, TransformUsageFlags.Dynamic)
+                : Entity.Null,
+            PowerUpPrefab = authoring.PowerUpPrefab != null
+                ? GetEntity(authoring.PowerUpPrefab, TransformUsageFlags.Dynamic)
+                : Entity.Null
         });
     }
 }

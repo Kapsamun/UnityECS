@@ -38,6 +38,14 @@ public partial struct MovementJob : IJobEntity
 
     public void Execute(ref LocalTransform transform, in Velocity velocity)
     {
+        // РџР»Р°РІРЅС‹Р№ РїРѕРІРѕСЂРѕС‚ РїРµСЂСЃРѕРЅР°Р¶Р° Рё РІСЂР°РіРѕРІ РїРѕ РЅР°РїСЂР°РІР»РµРЅРёСЋ РґРІРёР¶РµРЅРёСЏ
+        float3 horizontalVel = new float3(velocity.Value.x, 0f, velocity.Value.z);
+        if (math.lengthsq(horizontalVel) > 0.01f)
+        {
+            quaternion targetRot = quaternion.LookRotationSafe(math.normalize(horizontalVel), math.up());
+            transform.Rotation = math.slerp(transform.Rotation, targetRot, math.saturate(DeltaTime * 12f));
+        }
+
         float3 delta = velocity.Value * DeltaTime;
         float distSq = math.lengthsq(delta);
 
@@ -45,9 +53,9 @@ public partial struct MovementJob : IJobEntity
         {
             float dist = math.sqrt(distSq);
             float3 dir = delta / dist;
-            const float radius = 0.5f; // Радиус капсулы игрока/врага
+            const float radius = 0.5f;
 
-            // Проверяем, есть ли впереди твёрдая стена (IgnoreTriggers пропускает врагов и самого игрока)
+            // РџСЂРѕРІРµСЂСЏРµРј С‚РІС‘СЂРґС‹Рµ СЃС‚РµРЅС‹ (IgnoreTriggers РїСЂРѕРїСѓСЃРєР°РµС‚ РІСЂР°РіРѕРІ Рё РёРіСЂРѕРєР°)
             if (CollisionWorld.SphereCast(transform.Position, radius, dir, dist + 0.05f,
                 out ColliderCastHit hit, CollisionFilter.Default, QueryInteraction.IgnoreTriggers))
             {
@@ -59,12 +67,10 @@ public partial struct MovementJob : IJobEntity
                     normal = math.normalize(normal);
                     float intoWall = math.dot(delta, normal);
 
-                    // Убираем составляющую движения, направленную внутрь стены (скользим вдоль неё)
                     if (intoWall < 0f)
                         delta -= normal * intoWall;
                 }
 
-                // Повторная проверка для внутренних углов, чтобы не застрять между двумя стенами
                 float newDistSq = math.lengthsq(delta);
                 if (newDistSq > 1e-8f)
                 {

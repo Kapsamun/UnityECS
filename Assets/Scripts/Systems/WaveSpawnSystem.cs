@@ -4,8 +4,8 @@ using Unity.Mathematics;
 using Unity.Transforms;
 
 /// <summary>
-/// Спавн волн из Blob через EntityCommandBuffer.
-/// Префаб берётся из Singleton PrefabsHolder.
+/// РЎРїР°РІРЅ РІРѕР»РЅ РёР· Blob С‡РµСЂРµР· EntityCommandBuffer.
+/// РџСЂРµС„Р°Р± Р±РµСЂС‘С‚СЃСЏ РёР· Singleton PrefabsHolder.
 /// </summary>
 [UpdateInGroup(typeof(SimulationSystemGroup))]
 [BurstCompile]
@@ -17,6 +17,12 @@ public partial struct WaveSpawnSystem : ISystem
         state.RequireForUpdate<WavesHolder>();
         state.RequireForUpdate<PrefabsHolder>();
         state.RequireForUpdate<WaveState>();
+
+        if (!SystemAPI.HasSingleton<GameStats>())
+        {
+            var statsEntity = state.EntityManager.CreateEntity();
+            state.EntityManager.AddComponentData(statsEntity, new GameStats());
+        }
     }
 
     [BurstCompile]
@@ -31,6 +37,10 @@ public partial struct WaveSpawnSystem : ISystem
 
         var wavesHolder = SystemAPI.GetSingleton<WavesHolder>();
         ref var wavesBlob = ref wavesHolder.WavesReference.Value;
+
+        var statsEntity = SystemAPI.GetSingletonEntity<GameStats>();
+        var stats = SystemAPI.GetComponentRW<GameStats>(statsEntity);
+        stats.ValueRW.TotalWaves = wavesBlob.Waves.Length;
 
         float3 center = float3.zero;
         if (SystemAPI.TryGetSingletonEntity<PlayerTag>(out Entity playerEntity))
@@ -48,7 +58,6 @@ public partial struct WaveSpawnSystem : ISystem
 
             int waveIndex = waveState.ValueRO.CurrentWaveIndex;
 
-            // Все волны пройдены
             if (waveIndex >= wavesBlob.Waves.Length)
             {
                 waveState.ValueRW.AllWavesDone = true;
@@ -75,17 +84,17 @@ public partial struct WaveSpawnSystem : ISystem
                 {
                     Entity enemy = ecb.Instantiate(prefabs.EnemyPrefab);
 
-                    // Случайная позиция на окружности 
                     float angle = random.NextFloat(0f, math.PI * 2f);
-                    float radius = waveState.ValueRO.SpawnRadius;
+                    float radius = waveState.ValueRO.SpawnRadius + random.NextFloat(-2f, 3f);
                     float3 offset = new float3(math.cos(angle), 0f, math.sin(angle)) * radius;
                     float3 spawnPos = center + offset;
 
-                   
-                    spawnPos += random.NextFloat3Direction() * random.NextFloat(0f, 3f);
+                    spawnPos.x = math.clamp(spawnPos.x, -28f, 28f);
+                    spawnPos.z = math.clamp(spawnPos.z, -28f, 28f);
                     spawnPos.y = 1f;
 
                     ecb.SetComponent(enemy, LocalTransform.FromPosition(spawnPos));
+                    stats.ValueRW.TotalSpawnedEnemies++;
                 }
             }
 

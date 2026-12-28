@@ -152,5 +152,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Health: 30
-  Speed: 3.5
-  ContactDamage: 5
+  Speed: 2.6
+  ContactDamage: 0.5
