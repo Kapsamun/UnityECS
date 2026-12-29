@@ -8,6 +8,9 @@ public partial struct PlayerAnimationBakingSystem : ISystem
     {
         foreach (var (clips, handle) in SystemAPI.Query<RefRW<PlayerAnimationClips>, RefRO<PlayerAnimationBakeHandle>>())
         {
+            if (clips.ValueRO.Clips.IsCreated || !handle.ValueRO.Handle.IsValid)
+                continue;
+
             clips.ValueRW.Clips = handle.ValueRO.Handle.Resolve(state.EntityManager);
         }
     }

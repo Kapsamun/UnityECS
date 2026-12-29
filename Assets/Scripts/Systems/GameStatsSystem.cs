@@ -23,6 +23,14 @@ public partial struct GameStatsSystem : ISystem
         var statsEntity = SystemAPI.GetSingletonEntity<GameStats>();
         var stats = SystemAPI.GetComponentRW<GameStats>(statsEntity);
 
+        var waveStateCheck = SystemAPI.GetSingleton<WaveState>();
+        if (stats.ValueRO.IsVictory && waveStateCheck.CurrentWaveIndex == 0 && !waveStateCheck.AllWavesDone)
+        {
+            stats.ValueRW.IsVictory = false;
+            stats.ValueRW.TotalSpawnedEnemies = 0;
+            stats.ValueRW.SurvivalTime = 0f;
+        }
+
         if (stats.ValueRO.IsVictory)
             return;
 

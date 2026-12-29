@@ -58,6 +58,15 @@ public partial struct WaveSpawnSystem : ISystem
 
             int waveIndex = waveState.ValueRO.CurrentWaveIndex;
 
+            if (waveIndex == 0 && waveState.ValueRO.IsWaiting && waveState.ValueRO.Timer == 0f)
+            {
+                stats.ValueRW.TotalSpawnedEnemies = 0;
+                stats.ValueRW.AliveEnemies = 0;
+                stats.ValueRW.KilledEnemies = 0;
+                stats.ValueRW.SurvivalTime = 0f;
+                stats.ValueRW.IsVictory = false;
+            }
+
             if (waveIndex >= wavesBlob.Waves.Length)
             {
                 waveState.ValueRW.AllWavesDone = true;
