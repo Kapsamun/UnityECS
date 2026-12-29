@@ -2,6 +2,7 @@ using Unity.Burst;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Rendering;
+using Unity.Physics;
 using Unity.Transforms;
 
 [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -13,6 +14,7 @@ public partial struct PowerUpSystem : ISystem
     {
         state.RequireForUpdate<PrefabsHolder>();
         state.RequireForUpdate<PlayerTag>();
+        state.RequireForUpdate<PhysicsWorldSingleton>();
 
         if (!SystemAPI.HasSingleton<PowerUpSpawnerState>())
         {
@@ -96,13 +98,24 @@ public partial struct PowerUpSystem : ISystem
 
                 Entity bonus = ecb.Instantiate(prefabs.PowerUpPrefab);
 
-                float angle = random.NextFloat(0f, math.PI * 2f);
-                float dist = random.NextFloat(6f, 15f);
-                float3 spawnPos = new float3(
-                    math.clamp(playerPos.x + math.cos(angle) * dist, -25f, 25f),
-                    0.8f,
-                    math.clamp(playerPos.z + math.sin(angle) * dist, -25f, 25f)
-                );
+                var collisionWorld = SystemAPI.GetSingleton<PhysicsWorldSingleton>().CollisionWorld;
+                float3 spawnPos = playerPos;
+                for (int attempt = 0; attempt < 6; attempt++)
+                {
+                    float angle = random.NextFloat(0f, math.PI * 2f);
+                    float dist = random.NextFloat(6f, 15f);
+                    float3 candidate = new float3(
+                        math.clamp(playerPos.x + math.cos(angle) * dist, -44f, 44f),
+                        0.8f,
+                        math.clamp(playerPos.z + math.sin(angle) * dist, -44f, 44f)
+                    );
+                    if (!collisionWorld.CheckSphere(candidate, 0.9f, CollisionFilter.Default, QueryInteraction.IgnoreTriggers))
+                    {
+                        spawnPos = candidate;
+                        break;
+                    }
+                    spawnPos = candidate;
+                }
 
                 ecb.SetComponent(bonus, LocalTransform.FromPosition(spawnPos));
 

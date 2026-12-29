@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Latios.Authoring;
 using Latios.Kinemation;
 using Unity.Entities;
@@ -7,11 +8,11 @@ public struct PlayerAnimationClips : IComponentData
     public BlobAssetReference<SkeletonClipSetBlob> Clips;
     public float Time;
 
-    // Параметры плавного перехода (Inertial Blend)
+    // РџР°СЂР°РјРµС‚СЂС‹ РїР»Р°РІРЅРѕРіРѕ РїРµСЂРµС…РѕРґР° (Inertial Blend)
     public float BlendDuration;
     public float BlendElapsed;
-    public bool IsBlending;
-    public bool NeedsStartBlend;     // Флаг: нужно запустить StartNewInertialBlend после SamplePose нового клипа
+    [MarshalAs(UnmanagedType.U1)] public bool IsBlending;
+    [MarshalAs(UnmanagedType.U1)] public bool NeedsStartBlend;
     public int LastTransitionFrame;
 }
 

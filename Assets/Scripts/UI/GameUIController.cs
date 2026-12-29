@@ -42,6 +42,8 @@ public class GameUIController : MonoBehaviour
                 ComponentType.ReadOnly<GameStats>()
             );
 
+            if (BuffsText != null) { BuffsText.horizontalOverflow = HorizontalWrapMode.Overflow; BuffsText.verticalOverflow = VerticalWrapMode.Overflow; }
+
             _buffsQuery = _entityManager.CreateEntityQuery(
                 ComponentType.ReadOnly<PlayerBuffs>()
             );
@@ -121,8 +123,8 @@ public class GameUIController : MonoBehaviour
             if (WaveText != null)
             {
                 int shownWave = totalWaves > 0
-                    ? Mathf.Min(waveState.CurrentWaveIndex + 1, totalWaves)
-                    : waveState.CurrentWaveIndex + 1;
+                    ? Mathf.Min(waveState.CurrentWaveIndex, totalWaves)
+                    : waveState.CurrentWaveIndex;
 
                 WaveText.text = totalWaves > 0
                     ? $"Волна: {shownWave} / {totalWaves}"
@@ -135,8 +137,13 @@ public class GameUIController : MonoBehaviour
             {
                 PlayerBuffs buffs = _entityManager.GetComponentData<PlayerBuffs>(_buffsQuery.GetSingletonEntity());
                 string info = "";
-                if (buffs.SpeedBoostTimer > 0f) info += $"Ускорение: {Mathf.CeilToInt(buffs.SpeedBoostTimer)}с  ";
-                if (buffs.AttackBoostTimer > 0f) info += $"Ярость: {Mathf.CeilToInt(buffs.AttackBoostTimer)}с";
+                if (buffs.SpeedBoostTimer > 0f)
+                    info += $"Ускорение: {Mathf.CeilToInt(buffs.SpeedBoostTimer)} с";
+                if (buffs.AttackBoostTimer > 0f)
+                {
+                    if (info.Length > 0) info += "\n";
+                    info += $"Ярость: {Mathf.CeilToInt(buffs.AttackBoostTimer)} с";
+                }
                 BuffsText.text = info;
             }
             else

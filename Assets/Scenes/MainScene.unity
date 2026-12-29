@@ -696,9 +696,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ac1eb53e16a76e47913b8e7165a2558, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Offset: {x: 0, y: 14, z: -11}
   SmoothSpeed: 8
-  UseInitialOffset: 1
+  LookAtOffset: {x: 0, y: 1, z: 0}
+  Distance: 14
+  MinDistance: 6
+  MaxDistance: 26
+  ZoomSpeed: 6
+  CameraAngle: 5
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -3136,7 +3140,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!64 &1653812808
 MeshCollider:
   m_ObjectHideFlags: 0

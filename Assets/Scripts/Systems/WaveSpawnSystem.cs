@@ -1,6 +1,7 @@
 using Unity.Burst;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Physics;
 using Unity.Transforms;
 
 /// <summary>
@@ -17,6 +18,7 @@ public partial struct WaveSpawnSystem : ISystem
         state.RequireForUpdate<WavesHolder>();
         state.RequireForUpdate<PrefabsHolder>();
         state.RequireForUpdate<WaveState>();
+        state.RequireForUpdate<PhysicsWorldSingleton>();
 
         if (!SystemAPI.HasSingleton<GameStats>())
         {
@@ -34,6 +36,7 @@ public partial struct WaveSpawnSystem : ISystem
         var ecb = ecbSingleton.CreateCommandBuffer(state.WorldUnmanaged);
 
         var prefabs = SystemAPI.GetSingleton<PrefabsHolder>();
+        var collisionWorld = SystemAPI.GetSingleton<PhysicsWorldSingleton>().CollisionWorld;
 
         var wavesHolder = SystemAPI.GetSingleton<WavesHolder>();
         ref var wavesBlob = ref wavesHolder.WavesReference.Value;
@@ -91,17 +94,29 @@ public partial struct WaveSpawnSystem : ISystem
 
                 for (int i = 0; i < enemyGroup.Amount; i++)
                 {
+                    float3 spawnPos = center;
+
+                    // Пытаемся до 6 раз найти точку, которая не находится внутри скалы или забора
+                    for (int attempt = 0; attempt < 6; attempt++)
+                    {
+                        float angle = random.NextFloat(0f, math.PI * 2f);
+                        float radius = waveState.ValueRO.SpawnRadius + random.NextFloat(-2f, 3f);
+                        float3 offset = new float3(math.cos(angle), 0f, math.sin(angle)) * radius;
+                        float3 candidate = center + offset;
+
+                        candidate.x = math.clamp(candidate.x, -45f, 45f);
+                        candidate.z = math.clamp(candidate.z, -45f, 45f);
+                        candidate.y = 1f;
+
+                        if (!collisionWorld.CheckSphere(candidate, 0.8f, CollisionFilter.Default, QueryInteraction.IgnoreTriggers))
+                        {
+                            spawnPos = candidate;
+                            break;
+                        }
+                        spawnPos = candidate;
+                    }
+
                     Entity enemy = ecb.Instantiate(prefabs.EnemyPrefab);
-
-                    float angle = random.NextFloat(0f, math.PI * 2f);
-                    float radius = waveState.ValueRO.SpawnRadius + random.NextFloat(-2f, 3f);
-                    float3 offset = new float3(math.cos(angle), 0f, math.sin(angle)) * radius;
-                    float3 spawnPos = center + offset;
-
-                    spawnPos.x = math.clamp(spawnPos.x, -28f, 28f);
-                    spawnPos.z = math.clamp(spawnPos.z, -28f, 28f);
-                    spawnPos.y = 1f;
-
                     ecb.SetComponent(enemy, LocalTransform.FromPosition(spawnPos));
                     stats.ValueRW.TotalSpawnedEnemies++;
                 }

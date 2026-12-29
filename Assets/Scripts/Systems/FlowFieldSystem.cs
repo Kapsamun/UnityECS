@@ -10,11 +10,11 @@ using Unity.Transforms;
 [BurstCompile]
 public partial struct FlowFieldSystem : ISystem
 {
-    private const int GridWidth = 40;
-    private const int GridHeight = 40;
-    private const float CellSize = 1.5f;  // Сетка 60x60 метров
-    private const float OriginX = -30f;
-    private const float OriginZ = -30f;
+    private const int GridWidth = 50;
+    private const int GridHeight = 50;
+    private const float CellSize = 2.0f;  // Сетка 100x100 метров
+    private const float OriginX = -50f;
+    private const float OriginZ = -50f;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -76,7 +76,7 @@ public partial struct FlowFieldSystem : ISystem
                     bool blocked = false;
 
                     // IgnoreTriggers игнорирует коллайдеры игрока и врагов, проверяя только твёрдые стены
-                    if (collisionWorld.OverlapSphere(cellCenter, CellSize * 0.65f, ref hits,
+                    if (collisionWorld.OverlapSphere(cellCenter, CellSize * 0.85f, ref hits,
                         CollisionFilter.Default, QueryInteraction.IgnoreTriggers))
                     {
                         if (hits.Length > 0)

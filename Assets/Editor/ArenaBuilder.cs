@@ -31,8 +31,6 @@ public static class ArenaBuilder
             return;
         }
 
-        // Загружаем префабы из RPGPP_LT
-        var grassPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/RPGPP_LT/Prefabs/Nature/Terrain/rpgpp_lt_terrain_grass_01.prefab");
         var rock1 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/RPGPP_LT/Prefabs/Nature/Rocks/rpgpp_lt_rock_01.prefab");
         var rock2 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/RPGPP_LT/Prefabs/Nature/Rocks/rpgpp_lt_rock_02.prefab");
         var rock3 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/RPGPP_LT/Prefabs/Nature/Rocks/rpgpp_lt_rock_03.prefab");
@@ -45,17 +43,13 @@ public static class ArenaBuilder
         var bld2 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/RPGPP_LT/Prefabs/Buildings/Bld_closed/rpgpp_lt_building_02.prefab");
         var bld3 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/RPGPP_LT/Prefabs/Buildings/Bld_closed/rpgpp_lt_building_03.prefab");
 
-        if (grassPrefab == null || rock1 == null)
+        if (rock1 == null)
         {
             EditorUtility.DisplayDialog("Ошибка", "Не найдены префабы RPGPP_LT. Проверьте папку Assets/RPGPP_LT.", "OK");
             return;
         }
 
-        // --- 1. ОФОРМЛЕНИЕ ОСНОВНОЙ СЦЕНЫ (Пол + Декорации по краям) ---
-        GameObject oldPlane = GameObject.Find("Plane");
-        if (oldPlane != null)
-            oldPlane.SetActive(false);
-
+        // --- 1. ВНЕШНЕЕ ОКРУЖЕНИЕ В MAINSCEENE (За пределами арены 100x100м) ---
         GameObject oldEnv = GameObject.Find("ArenaEnvironment");
         if (oldEnv != null)
             Object.DestroyImmediate(oldEnv);
@@ -63,48 +57,16 @@ public static class ArenaBuilder
         GameObject envRoot = new GameObject("ArenaEnvironment");
         SceneManager.MoveGameObjectToScene(envRoot, mainScene);
 
-        // Определяем размер плитки земли и застилаем арену 80x80 м
-        float tileSize = 10f;
-        var tempTile = (GameObject)PrefabUtility.InstantiatePrefab(grassPrefab, mainScene);
-        var tileRend = tempTile.GetComponentInChildren<Renderer>();
-        if (tileRend != null && tileRend.bounds.size.x > 0.5f)
-            tileSize = tileRend.bounds.size.x;
-        Object.DestroyImmediate(tempTile);
-
-        int tilesCount = Mathf.CeilToInt(80f / tileSize);
-        float startOffset = -(tilesCount - 1) * tileSize * 0.5f;
-
-        GameObject groundParent = new GameObject("GroundTiles");
-        groundParent.transform.SetParent(envRoot.transform);
-
-        for (int z = 0; z < tilesCount; z++)
-        {
-            for (int x = 0; x < tilesCount; x++)
-            {
-                var tile = (GameObject)PrefabUtility.InstantiatePrefab(grassPrefab, mainScene);
-                tile.transform.SetParent(groundParent.transform);
-                tile.transform.position = new Vector3(startOffset + x * tileSize, 0f, startOffset + z * tileSize);
-            }
-        }
-
-        // Добавляем фоновый коллайдер пола под ногами на MainScene (на всякий случай)
-        var floorColliderObj = new GameObject("VisualFloorCollider");
-        floorColliderObj.transform.SetParent(envRoot.transform);
-        var floorCol = floorColliderObj.AddComponent<BoxCollider>();
-        floorCol.center = new Vector3(0f, -0.5f, 0f);
-        floorCol.size = new Vector3(90f, 1f, 90f);
-
-        // Декоративные здания и лес за пределами арены (радиус 33..42м)
         GameObject decorParent = new GameObject("OuterDecor");
         decorParent.transform.SetParent(envRoot.transform);
 
         GameObject[] buildings = { bld1, bld2, bld3 };
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 12; i++)
         {
             var bPrefab = buildings[i % buildings.Length];
             if (bPrefab == null) continue;
-            float angle = i * (Mathf.PI * 2f / 8f);
-            Vector3 pos = new Vector3(Mathf.Cos(angle) * 36f, 0f, Mathf.Sin(angle) * 36f);
+            float angle = i * (Mathf.PI * 2f / 12f);
+            Vector3 pos = new Vector3(Mathf.Cos(angle) * 58f, 0f, Mathf.Sin(angle) * 58f);
             var bObj = (GameObject)PrefabUtility.InstantiatePrefab(bPrefab, mainScene);
             bObj.transform.SetParent(decorParent.transform);
             bObj.transform.position = pos;
@@ -112,27 +74,27 @@ public static class ArenaBuilder
         }
 
         GameObject[] trees = { tree1, tree2, pine1 };
-        for (int i = 0; i < 36; i++)
+        for (int i = 0; i < 52; i++)
         {
             var tPrefab = trees[i % trees.Length];
             if (tPrefab == null) continue;
-            float angle = i * (Mathf.PI * 2f / 36f) + 0.1f;
-            float dist = 32f + (i % 3) * 3.5f;
+            float angle = i * (Mathf.PI * 2f / 52f) + 0.08f;
+            float dist = 52f + (i % 4) * 3.5f;
             Vector3 pos = new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
             var tObj = (GameObject)PrefabUtility.InstantiatePrefab(tPrefab, mainScene);
             tObj.transform.SetParent(decorParent.transform);
             tObj.transform.position = pos;
             tObj.transform.rotation = Quaternion.Euler(0f, i * 47f, 0f);
-            float scale = 1.1f + (i % 3) * 0.2f;
+            float scale = 1.2f + (i % 3) * 0.25f;
             tObj.transform.localScale = Vector3.one * scale;
         }
 
         if (bush1 != null)
         {
-            for (int i = 0; i < 24; i++)
+            for (int i = 0; i < 36; i++)
             {
-                float angle = i * (Mathf.PI * 2f / 24f);
-                Vector3 pos = new Vector3(Mathf.Cos(angle) * 30.5f, 0f, Mathf.Sin(angle) * 30.5f);
+                float angle = i * (Mathf.PI * 2f / 36f);
+                Vector3 pos = new Vector3(Mathf.Cos(angle) * 50.5f, 0f, Mathf.Sin(angle) * 50.5f);
                 var bush = (GameObject)PrefabUtility.InstantiatePrefab(bush1, mainScene);
                 bush.transform.SetParent(decorParent.transform);
                 bush.transform.position = pos;
@@ -140,7 +102,7 @@ public static class ArenaBuilder
             }
         }
 
-        // --- 2. ПРЕПЯТСТВИЯ И ГРАНИЦЫ В ENTITIESSUBSCENE (для FlowField и физики) ---
+        // --- 2. ПРЕПЯТСТВИЯ И ШИРОКИЕ ГРАНИЦЫ (+-48м) В ENTITIESSUBSCENE ---
         GameObject[] rocks = { rock1, rock2, rock3 };
         var rootObjects = subScene.GetRootGameObjects();
         int rockIdx = 0;
@@ -169,19 +131,19 @@ public static class ArenaBuilder
             }
         }
 
-        // Границы арены из заборов и камней на +-29м (чтобы нельзя было выйти с арены)
         GameObject bordersRoot = new GameObject("ArenaBorders");
         SceneManager.MoveGameObjectToScene(bordersRoot, subScene);
 
         if (fence1 != null)
         {
             float fenceStep = 4f;
-            for (float p = -28f; p <= 28f; p += fenceStep)
+            float border = 48f;
+            for (float p = -border + 1f; p <= border - 1f; p += fenceStep)
             {
-                CreateBorderFence(fence1, subScene, bordersRoot.transform, new Vector3(p, 0f, 29.5f), Quaternion.identity);
-                CreateBorderFence(fence1, subScene, bordersRoot.transform, new Vector3(p, 0f, -29.5f), Quaternion.identity);
-                CreateBorderFence(fence1, subScene, bordersRoot.transform, new Vector3(29.5f, 0f, p), Quaternion.Euler(0f, 90f, 0f));
-                CreateBorderFence(fence1, subScene, bordersRoot.transform, new Vector3(-29.5f, 0f, p), Quaternion.Euler(0f, 90f, 0f));
+                CreateBorderFence(fence1, subScene, bordersRoot.transform, new Vector3(p, 0f, border), Quaternion.Euler(0f, 90f, 0f));
+                CreateBorderFence(fence1, subScene, bordersRoot.transform, new Vector3(p, 0f, -border), Quaternion.Euler(0f, 90f, 0f));
+                CreateBorderFence(fence1, subScene, bordersRoot.transform, new Vector3(border, 0f, p), Quaternion.identity);
+                CreateBorderFence(fence1, subScene, bordersRoot.transform, new Vector3(-border, 0f, p), Quaternion.identity);
             }
         }
 
@@ -189,8 +151,8 @@ public static class ArenaBuilder
         EditorSceneManager.MarkSceneDirty(subScene);
 
         EditorUtility.DisplayDialog(
-            "Арена построена!",
-            "1. Пол и внешнее окружение добавлены в MainScene.\n2. Кубы заменены на 3D-скалы с коллайдерами и добавлен забор по периметру в EntitiesSubScene.\n\nТеперь нажмите Ctrl+S и сделайте Rebake для EntitiesSubScene!",
+            "Широкая арена построена!",
+            "Границы забора расширены до 96x96м (+-48м), внешние дома и лес отодвинуты дальше, а ваш пол остался нетронутым.\n\nНажмите Ctrl+S и сделайте Rebake для EntitiesSubScene!",
             "Отлично"
         );
     }

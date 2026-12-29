@@ -47,43 +47,41 @@ public partial struct MovementJob : IJobEntity
         }
 
         float3 delta = velocity.Value * DeltaTime;
-        float distSq = math.lengthsq(delta);
+        if (math.lengthsq(delta) <= 1e-8f)
+            return;
 
-        if (distSq > 1e-8f)
+        float3 nextPos = transform.Position + delta;
+        const float radius = 0.55f;
+
+        var hits = new NativeList<DistanceHit>(Allocator.TempJob);
+
+        // Проверяем все твёрдые коллайдеры (стены, скалы, заборы) в новой позиции
+        if (CollisionWorld.OverlapSphere(nextPos, radius, ref hits,
+            CollisionFilter.Default, QueryInteraction.IgnoreTriggers))
         {
-            float dist = math.sqrt(distSq);
-            float3 dir = delta / dist;
-            const float radius = 0.5f;
-
-            // Проверяем твёрдые стены (IgnoreTriggers пропускает врагов и игрока)
-            if (CollisionWorld.SphereCast(transform.Position, radius, dir, dist + 0.05f,
-                out ColliderCastHit hit, CollisionFilter.Default, QueryInteraction.IgnoreTriggers))
+            for (int i = 0; i < hits.Length; i++)
             {
-                float3 normal = hit.SurfaceNormal;
-                normal.y = 0f;
+                var hit = hits[i];
+                if (hit.Distance >= radius)
+                    continue;
 
-                if (math.lengthsq(normal) > 0.001f)
+                float penetration = radius - hit.Distance;
+                float3 pushNormal = new float3(hit.SurfaceNormal.x, 0f, hit.SurfaceNormal.z);
+
+                if (math.lengthsq(pushNormal) < 0.001f)
                 {
-                    normal = math.normalize(normal);
-                    float intoWall = math.dot(delta, normal);
-
-                    if (intoWall < 0f)
-                        delta -= normal * intoWall;
+                    pushNormal = new float3(nextPos.x - hit.Position.x, 0f, nextPos.z - hit.Position.z);
                 }
 
-                float newDistSq = math.lengthsq(delta);
-                if (newDistSq > 1e-8f)
+                if (math.lengthsq(pushNormal) > 0.0001f)
                 {
-                    float newDist = math.sqrt(newDistSq);
-                    if (CollisionWorld.SphereCast(transform.Position, radius, delta / newDist, newDist + 0.05f,
-                        out _, CollisionFilter.Default, QueryInteraction.IgnoreTriggers))
-                    {
-                        delta = float3.zero;
-                    }
+                    pushNormal = math.normalize(pushNormal);
+                    nextPos += pushNormal * penetration;
                 }
             }
         }
 
-        transform.Position += delta;
+        hits.Dispose();
+        transform.Position = nextPos;
     }
 }
