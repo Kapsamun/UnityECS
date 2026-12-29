@@ -23,18 +23,27 @@ public partial struct PlayerAttackSystem : ISystem
 
         if (attackPressed)
         {
-            if (AudioService.Instance != null && AudioService.Instance.PlayerAttackClip != null)
+            Entity playerEntity = SystemAPI.GetSingletonEntity<PlayerTag>();
+            if (!SystemAPI.HasComponent<DeadTag>(playerEntity))
             {
-                Vector3 playerPos = SystemAPI.GetComponentRO<LocalTransform>(
-                    SystemAPI.GetSingletonEntity<PlayerTag>()).ValueRO.Position;
+                var attackData = SystemAPI.GetComponentRO<AttackRadius>(playerEntity).ValueRO;
+                if (attackData.Timer <= 0f)
+                {
+                    Vector3 playerPos = SystemAPI.GetComponentRO<LocalTransform>(playerEntity).ValueRO.Position;
 
-                AudioService.Instance.PlayAudioClipAtPoint(new AudioPlaybackData(
-                    AudioService.Instance.PlayerAttackClip,
-                    playerPos,
-                    GameAudioType.Player,
-                    spatialBlend: 0f,
-                    volume: 0.8f
-                ));
+                    MagicAttackVFX.PlayAt(playerPos, attackData.Value);
+
+                    if (AudioService.Instance != null && AudioService.Instance.PlayerAttackClip != null)
+                    {
+                        AudioService.Instance.PlayAudioClipAtPoint(new AudioPlaybackData(
+                            AudioService.Instance.PlayerAttackClip,
+                            playerPos,
+                            GameAudioType.Player,
+                            spatialBlend: 0f,
+                            volume: 0.8f
+                        ));
+                    }
+                }
             }
         }
 

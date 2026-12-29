@@ -6084,6 +6084,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   EnemyPrefab: {fileID: 375806019312496616, guid: f78a6d4e5888a08489a14ebff9f2e22d, type: 3}
   PowerUpPrefab: {fileID: 8251233266231399597, guid: 53df54c4cecc3904cb1e03862cefcd89, type: 3}
+  HealPotionPrefab: {fileID: 7928962884030237527, guid: 9f745bb23a3644046965359a5fa3108e, type: 3}
+  SpeedPotionPrefab: {fileID: 8352775126419726318, guid: 95075dd8c8ffbf64aaf58b2e2dd899d7, type: 3}
+  AttackPotionPrefab: {fileID: 1985185574131617894, guid: bb7de0d68e7d69d4fa0ab773ae2dcd5e, type: 3}
 --- !u!1001 &675983052
 PrefabInstance:
   m_ObjectHideFlags: 0

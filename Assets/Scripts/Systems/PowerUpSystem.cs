@@ -1,7 +1,6 @@
 using Unity.Burst;
 using Unity.Entities;
 using Unity.Mathematics;
-using Unity.Rendering;
 using Unity.Physics;
 using Unity.Transforms;
 
@@ -21,7 +20,7 @@ public partial struct PowerUpSystem : ISystem
             var spawner = state.EntityManager.CreateEntity();
             state.EntityManager.AddComponentData(spawner, new PowerUpSpawnerState
             {
-                Timer = 3f, // Первый бонус появится через 3 сек
+                Timer = 3f,
                 Interval = 7f
             });
         }
@@ -36,7 +35,6 @@ public partial struct PowerUpSystem : ISystem
         Entity playerEntity = SystemAPI.GetSingletonEntity<PlayerTag>();
         float3 playerPos = SystemAPI.GetComponentRO<LocalTransform>(playerEntity).ValueRO.Position;
 
-        // Инициализируем и обновляем баффы на игроке
         if (!SystemAPI.HasComponent<PlayerBuffs>(playerEntity))
         {
             var speed = SystemAPI.GetComponentRO<MoveSpeed>(playerEntity).ValueRO.Value;
@@ -82,9 +80,14 @@ public partial struct PowerUpSystem : ISystem
         var ecbSingleton = SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>();
         var ecb = ecbSingleton.CreateCommandBuffer(state.WorldUnmanaged);
 
-        // --- 1. СПАВН БОНУСОВ ---
+        // --- 1. СПАВН 3D-ЗЕЛИЙ ---
         var prefabs = SystemAPI.GetSingleton<PrefabsHolder>();
-        if (prefabs.PowerUpPrefab != Entity.Null)
+        bool hasAnyPotion = prefabs.HealPotionPrefab != Entity.Null
+                         || prefabs.SpeedPotionPrefab != Entity.Null
+                         || prefabs.AttackPotionPrefab != Entity.Null
+                         || prefabs.PowerUpPrefab != Entity.Null;
+
+        if (hasAnyPotion)
         {
             var spawner = SystemAPI.GetSingletonRW<PowerUpSpawnerState>();
             spawner.ValueRW.Timer -= dt;
@@ -96,51 +99,55 @@ public partial struct PowerUpSystem : ISystem
                 uint seed = (uint)(elapsed * 1000.0 + 77);
                 var random = new Random(seed);
 
-                Entity bonus = ecb.Instantiate(prefabs.PowerUpPrefab);
-
-                var collisionWorld = SystemAPI.GetSingleton<PhysicsWorldSingleton>().CollisionWorld;
-                float3 spawnPos = playerPos;
-                for (int attempt = 0; attempt < 6; attempt++)
-                {
-                    float angle = random.NextFloat(0f, math.PI * 2f);
-                    float dist = random.NextFloat(6f, 15f);
-                    float3 candidate = new float3(
-                        math.clamp(playerPos.x + math.cos(angle) * dist, -44f, 44f),
-                        0.8f,
-                        math.clamp(playerPos.z + math.sin(angle) * dist, -44f, 44f)
-                    );
-                    if (!collisionWorld.CheckSphere(candidate, 0.9f, CollisionFilter.Default, QueryInteraction.IgnoreTriggers))
-                    {
-                        spawnPos = candidate;
-                        break;
-                    }
-                    spawnPos = candidate;
-                }
-
-                ecb.SetComponent(bonus, LocalTransform.FromPosition(spawnPos));
-
                 int typeRoll = random.NextInt(0, 3);
                 PowerUpType pType = (PowerUpType)typeRoll;
 
-                float4 color = pType switch
+                Entity prefabToSpawn = pType switch
                 {
-                    PowerUpType.Heal => new float4(0.15f, 1f, 0.3f, 1f),        // Зелёный (лечение)
-                    PowerUpType.SpeedBoost => new float4(0.1f, 0.75f, 1f, 1f),  // Голубой (ускорение)
-                    _ => new float4(1f, 0.75f, 0.1f, 1f)                        // Золотой (ярость атаки)
+                    PowerUpType.Heal => prefabs.HealPotionPrefab,
+                    PowerUpType.SpeedBoost => prefabs.SpeedPotionPrefab,
+                    _ => prefabs.AttackPotionPrefab
                 };
 
-                ecb.SetComponent(bonus, new PowerUpData
+                if (prefabToSpawn == Entity.Null)
+                    prefabToSpawn = prefabs.PowerUpPrefab;
+
+                if (prefabToSpawn != Entity.Null)
                 {
-                    Type = pType,
-                    Value = pType == PowerUpType.Heal ? 50f : 1.45f,
-                    Duration = 8f,
-                    LifeTime = 25f
-                });
-                ecb.SetComponent(bonus, new URPMaterialPropertyBaseColor { Value = color });
+                    var collisionWorld = SystemAPI.GetSingleton<PhysicsWorldSingleton>().CollisionWorld;
+                    float3 spawnPos = playerPos;
+                    for (int attempt = 0; attempt < 6; attempt++)
+                    {
+                        float angle = random.NextFloat(0f, math.PI * 2f);
+                        float dist = random.NextFloat(6f, 15f);
+                        float3 candidate = new float3(
+                            math.clamp(playerPos.x + math.cos(angle) * dist, -44f, 44f),
+                            0.8f,
+                            math.clamp(playerPos.z + math.sin(angle) * dist, -44f, 44f)
+                        );
+                        if (!collisionWorld.CheckSphere(candidate, 0.9f, CollisionFilter.Default, QueryInteraction.IgnoreTriggers))
+                        {
+                            spawnPos = candidate;
+                            break;
+                        }
+                        spawnPos = candidate;
+                    }
+
+                    Entity bonus = ecb.Instantiate(prefabToSpawn);
+                    float prefabScale = SystemAPI.GetComponentRO<LocalTransform>(prefabToSpawn).ValueRO.Scale;
+                    ecb.SetComponent(bonus, LocalTransform.FromPositionRotationScale(spawnPos, quaternion.identity, prefabScale));
+                    ecb.SetComponent(bonus, new PowerUpData
+                    {
+                        Type = pType,
+                        Value = pType == PowerUpType.Heal ? 50f : 1.45f,
+                        Duration = 8f,
+                        LifeTime = 25f
+                    });
+                }
             }
         }
 
-        // --- 2. АНИМАЦИЯ ВРАЩЕНИЯ И ПОДБОР ИГРОКОМ ---
+        // --- 2. ВРАЩЕНИЕ И ПОДБОР ИГРОКОМ ---
         foreach (var (powerUp, transform, entity) in
                  SystemAPI.Query<RefRW<PowerUpData>, RefRW<LocalTransform>>().WithEntityAccess())
         {
@@ -151,11 +158,9 @@ public partial struct PowerUpSystem : ISystem
                 continue;
             }
 
-            // Плавное вращение и парение
             transform.ValueRW.Rotation = math.mul(transform.ValueRO.Rotation, quaternion.RotateY(dt * 2.5f));
             transform.ValueRW.Position.y = 0.8f + math.sin(elapsed * 3f) * 0.2f;
 
-            // Проверка подбора игроком (дистанция < 1.8 м)
             float2 diff = new float2(playerPos.x - transform.ValueRO.Position.x, playerPos.z - transform.ValueRO.Position.z);
             if (math.lengthsq(diff) <= 1.8f * 1.8f)
             {

@@ -185,7 +185,7 @@ public static class UIBuilder
         UnityEventTools.AddPersistentListener(pMenu.GetComponent<Button>().onClick, gameManager.ReturnToMainMenu);
 
         // --- MainMenuPanel ---
-        var mainMenuPanel = CreateModalWindow("MainMenuPanel", canvasObj.transform, bgSprite, windowSprite, bgSprite != null ? Color.white : new Color(0.06f, 0.07f, 0.1f, 0.96f), new Vector2(640f, 460f),
+        var mainMenuPanel = CreateModalWindow("MainMenuPanel", canvasObj.transform, null, windowSprite, new Color(0.04f, 0.05f, 0.08f, 0.45f), new Vector2(640f, 460f),
             "LAST STAND ARENA", new Color(1f, 0.85f, 0.3f, 1f), "Отразите 4 волны врагов на арене.\nУправление: WASD, атака E / ЛКМ", font);
         var playBtn = CreateButton("PlayButton", mainMenuPanel.transform.GetChild(0), btnPrimary, font, "ИГРАТЬ", 30, Color.white);
         SetAnchor(playBtn, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -45f), new Vector2(290f, 76f));

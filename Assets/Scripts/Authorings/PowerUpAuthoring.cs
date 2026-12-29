@@ -1,6 +1,4 @@
 using Unity.Entities;
-using Unity.Mathematics;
-using Unity.Rendering;
 using UnityEngine;
 
 public class PowerUpAuthoring : MonoBehaviour
@@ -23,11 +21,6 @@ public class PowerUpAuthoringBaker : Baker<PowerUpAuthoring>
             Value = authoring.Value,
             Duration = authoring.Duration,
             LifeTime = authoring.LifeTime
-        });
-
-        AddComponent(entity, new URPMaterialPropertyBaseColor
-        {
-            Value = new float4(0.2f, 1f, 0.3f, 1f)
         });
     }
 }

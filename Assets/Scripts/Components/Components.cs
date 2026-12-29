@@ -31,6 +31,9 @@ public struct PrefabsHolder : IComponentData
 {
     public Entity EnemyPrefab;
     public Entity PowerUpPrefab;
+    public Entity HealPotionPrefab;
+    public Entity SpeedPotionPrefab;
+    public Entity AttackPotionPrefab;
 }
 
 public enum EnemyType : byte
